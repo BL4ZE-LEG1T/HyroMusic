@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- API 29-30: follow the system dark theme (API 31+ is in values-v31). -->
+    <style name="Theme.Widget.Hyro" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:colorBackground">#E6E1E5</item>
+    </style>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_icon_title">App icon</string>
+    <string name="app_icon_desc">Change the Hyro icon on your home screen</string>
+    <string name="app_icon_ocean">Ocean</string>
+    <string name="app_icon_white">White</string>
+    <string name="app_icon_graphite">Graphite</string>
+    <string name="app_icon_note">Your home screen can take a few seconds to update. Hyro may close once, and on some phones you need to add it to your home screen again.</string>
+    <string name="app_icon_apply">Change icon</string>
+    <string name="app_icon_failed">Couldn\'t change the icon</string>
+</resources>

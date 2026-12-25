@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="advanced_settings">Advanced</string>
+    <string name="advanced_settings_desc">Extras most people never need</string>
+    <string name="advanced_appearance">Appearance and lyrics extras</string>
+    <string name="advanced_appearance_desc">Gestures, lyrics effects, auto playlists</string>
+    <string name="advanced_player">Playback extras</string>
+    <string name="advanced_player_desc">Silence, preloading, queue and shuffle rules</string>
+    <string name="advanced_content">Content and network</string>
+    <string name="advanced_content_desc">Artist pages, lyrics providers, proxy</string>
+    <string name="refresh_rate">Refresh rate</string>
+    <string name="refresh_rate_desc">60, 90 or 120 Hz, whichever your screen has</string>
+    <string name="refresh_rate_hz">%1$d Hz</string>
+    <string name="battery_step_title">Before you turn it on</string>
+    <string name="battery_step_text">A high refresh rate uses more battery and can warm up your phone. Set Hyro\'s battery usage to Unrestricted, so your phone doesn\'t hold it back.</string>
+    <string name="battery_step_open">Open battery settings</string>
+    <string name="battery_step_again_title">Turn it on anyway?</string>
+    <string name="battery_step_again_text">Hyro\'s battery usage isn\'t set to Unrestricted yet. A high refresh rate still works, but your phone may slow it down to save power.</string>
+    <string name="battery_step_anyway">Turn on</string>
+</resources>

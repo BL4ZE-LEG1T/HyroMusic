@@ -1,0 +1,6 @@
+# Compiled when the app is installed, so the first start and the first scroll don't wait for it.
+# All of Hyro's own code; the libraries bring their own lists.
+HSPLhyro/music/**->**(**)**
+HSPLcom/music/**->**(**)**
+Lhyro/music/**;
+Lcom/music/**;

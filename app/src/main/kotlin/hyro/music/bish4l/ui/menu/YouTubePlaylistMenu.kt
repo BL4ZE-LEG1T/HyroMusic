@@ -1,0 +1,706 @@
+
+
+package hyro.music.bish4l.ui.menu
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
+import coil3.compose.AsyncImage
+import com.music.innertube.YouTube
+import com.music.innertube.models.PlaylistItem
+import com.music.innertube.models.SongItem
+import com.music.innertube.utils.completed
+import hyro.music.bish4l.LocalDatabase
+import hyro.music.bish4l.LocalDownloadUtil
+import hyro.music.bish4l.LocalListenTogetherManager
+import hyro.music.bish4l.LocalPlayerConnection
+import hyro.music.bish4l.R
+import hyro.music.bish4l.constants.ListThumbnailSize
+import hyro.music.bish4l.constants.ThumbnailCornerRadius
+import hyro.music.bish4l.db.entities.SpeedDialItem
+import hyro.music.bish4l.db.entities.PlaylistEntity
+import hyro.music.bish4l.db.entities.PlaylistSongMap
+import hyro.music.bish4l.extensions.toMediaItem
+import hyro.music.bish4l.models.MediaMetadata
+import hyro.music.bish4l.models.toMediaMetadata
+import hyro.music.bish4l.playback.ExoDownloadService
+import hyro.music.bish4l.playback.queues.YouTubeQueue
+import hyro.music.bish4l.ui.component.DefaultDialog
+import hyro.music.bish4l.ui.component.ListDialog
+import hyro.music.bish4l.ui.component.Material3MenuGroup
+import hyro.music.bish4l.constants.EnableExportAsMp3Key
+import hyro.music.bish4l.constants.ExportDirectoryUriKey
+import hyro.music.bish4l.constants.ExportedSongIdsKey
+import hyro.music.bish4l.constants.ExportingSongIdsKey
+import hyro.music.bish4l.playback.AudioExportService
+import hyro.music.bish4l.utils.rememberPreference
+import hyro.music.bish4l.ui.component.Material3MenuItemData
+import hyro.music.bish4l.ui.component.CompactQuickActionRow
+import hyro.music.bish4l.ui.component.QuickActionItem
+import hyro.music.bish4l.ui.component.YouTubeListItem
+import hyro.music.bish4l.ui.utils.resize
+import hyro.music.bish4l.utils.joinByBullet
+import hyro.music.bish4l.utils.makeTimeString
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@OptIn(ExperimentalMaterial3Api::class)
+@SuppressLint("MutableCollectionMutableState")
+@Composable
+fun YouTubePlaylistMenu(
+    playlist: PlaylistItem,
+    songs: List<SongItem> = emptyList(),
+    coroutineScope: CoroutineScope,
+    onDismiss: () -> Unit,
+    selectAction: () -> Unit = {},
+    canSelect: Boolean = false,
+) {
+    val context = LocalContext.current
+    val database = LocalDatabase.current
+    val downloadUtil = LocalDownloadUtil.current
+    val playerConnection = LocalPlayerConnection.current ?: return
+    val listenTogetherManager = LocalListenTogetherManager.current
+    val isGuest = listenTogetherManager?.isGuestPlaybackRestricted == true
+    val dbPlaylist by database.playlistByBrowseId(playlist.id).collectAsState(initial = null)
+val isPinned by database.speedDialDao.isPinned(playlist.id).collectAsState(initial = false)
+
+    val (enableExportAsMp3) = rememberPreference(key = EnableExportAsMp3Key, defaultValue = false)
+    val (exportDirectoryUri) = rememberPreference(key = ExportDirectoryUriKey, defaultValue = "")
+    val (exportingSongIds) = rememberPreference(key = ExportingSongIdsKey, defaultValue = "")
+    val (exportedSongIds) = rememberPreference(key = ExportedSongIdsKey, defaultValue = "")
+
+    val isExporting = remember(exportingSongIds, songs) { songs.any { exportingSongIds.split(",").contains(it.id) } }
+    val isExported = remember(exportedSongIds, songs) { songs.isNotEmpty() && songs.all { exportedSongIds.split(",").contains(it.id) } }
+
+    var showChoosePlaylistDialog by rememberSaveable { mutableStateOf(false) }
+    var showImportPlaylistDialog by rememberSaveable { mutableStateOf(false) }
+    var showErrorPlaylistAddDialog by rememberSaveable { mutableStateOf(false) }
+
+    val notAddedList by remember {
+        mutableStateOf(mutableListOf<MediaMetadata>())
+    }
+
+    AddToPlaylistDialog(
+        isVisible = showChoosePlaylistDialog,
+        onGetSong = { targetPlaylist ->
+            val allSongs = songs
+                .ifEmpty {
+                    YouTube.playlist(targetPlaylist.id).completed().getOrNull()?.songs.orEmpty()
+                }.map {
+                    it.toMediaMetadata()
+                }
+            database.transaction {
+                allSongs.forEach(::insert)
+            }
+            coroutineScope.launch(Dispatchers.IO) {
+                targetPlaylist.playlist.browseId?.let { playlistId ->
+                    YouTube.addPlaylistToPlaylist(playlistId, targetPlaylist.id)
+                }
+            }
+            allSongs.map { it.id }
+        },
+        onDismiss = { showChoosePlaylistDialog = false },
+    )
+
+
+
+    var downloadState by remember {
+        mutableIntStateOf(Download.STATE_STOPPED)
+    }
+    LaunchedEffect(songs) {
+        if (songs.isEmpty()) return@LaunchedEffect
+        downloadUtil.downloads.collect { downloads ->
+            downloadState =
+                if (songs.all { downloads[it.id]?.state == Download.STATE_COMPLETED })
+                    Download.STATE_COMPLETED
+                else if (songs.all {
+                        downloads[it.id]?.state == Download.STATE_QUEUED
+                                || downloads[it.id]?.state == Download.STATE_DOWNLOADING
+                                || downloads[it.id]?.state == Download.STATE_COMPLETED
+                    })
+                    Download.STATE_DOWNLOADING
+                else
+                    Download.STATE_STOPPED
+        }
+    }
+    var showRemoveDownloadDialog by remember {
+        mutableStateOf(false)
+    }
+    if (showRemoveDownloadDialog) {
+        DefaultDialog(
+            onDismiss = { showRemoveDownloadDialog = false },
+            content = {
+                Text(
+                    text = stringResource(
+                        R.string.remove_download_playlist_confirm,
+                        playlist.title
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(horizontal = 18.dp)
+                )
+            },
+            buttons = {
+                TextButton(
+                    onClick = { showRemoveDownloadDialog = false }
+                ) {
+                    Text(text = stringResource(android.R.string.cancel))
+                }
+                TextButton(
+                    onClick = {
+                        showRemoveDownloadDialog = false
+                        songs.forEach { song ->
+                            DownloadService.sendRemoveDownload(
+                                context,
+                                ExoDownloadService::class.java,
+                                song.id,
+                                false
+                            )
+                        }
+                    }
+                ) {
+                    Text(text = stringResource(android.R.string.ok))
+                }
+            }
+        )
+    }
+
+    ImportPlaylistDialog(
+        isVisible = showImportPlaylistDialog,
+        onGetSong = {
+            val allSongs = songs
+                .ifEmpty {
+                    YouTube.playlist(playlist.id).completed().getOrNull()?.songs.orEmpty()
+                }.map {
+                    it.toMediaMetadata()
+                }
+            database.transaction {
+                allSongs.forEach(::insert)
+            }
+            allSongs.map { it.id }
+        },
+        playlistTitle = playlist.title,
+        onDismiss = { showImportPlaylistDialog = false }
+    )
+
+    if (showErrorPlaylistAddDialog) {
+        ListDialog(
+            onDismiss = {
+                showErrorPlaylistAddDialog = false
+                onDismiss()
+            },
+        ) {
+            item {
+                ListItem(
+                    headlineContent = { Text(text = stringResource(R.string.already_in_playlist)) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    leadingContent = {
+                        Image(
+                            painter = painterResource(R.drawable.close),
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onBackground),
+                            modifier = Modifier.size(ListThumbnailSize),
+                        )
+                    },
+                    modifier = Modifier.clickable { showErrorPlaylistAddDialog = false },
+                )
+            }
+
+            items(notAddedList) { song ->
+                ListItem(
+                    headlineContent = { Text(text = song.title) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    leadingContent = {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(ListThumbnailSize),
+                        ) {
+                            AsyncImage(
+                                model = song.thumbnailUrl,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(ThumbnailCornerRadius)),
+                            )
+                        }
+                    },
+                    supportingContent = {
+                        Text(
+                            text = joinByBullet(
+                                song.artists.joinToString { it.name },
+                                makeTimeString(song.duration * 1000L),
+                            )
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 6.dp),
+    ) {
+            YouTubeListItem(
+                item = playlist,
+                shape = MaterialTheme.shapes.large,
+                color = Color.Transparent,
+                trailingContent = {
+                    if (playlist.id != "LM" && !playlist.isEditable) {
+                        IconButton(
+                            onClick = {
+                                if (dbPlaylist?.playlist == null) {
+                                    database.transaction {
+                                        val playlistEntity = PlaylistEntity(
+                                            name = playlist.title,
+                                            browseId = playlist.id,
+                                            thumbnailUrl = playlist.thumbnail,
+                                            isEditable = playlist.isEditable,
+                                            remoteSongCount = playlist.songCountText?.let {
+                                                Regex("""\d+""").find(it)?.value?.toIntOrNull()
+                                            },
+                                            playEndpointParams = playlist.playEndpoint?.params,
+                                            shuffleEndpointParams = playlist.shuffleEndpoint?.params,
+                                            radioEndpointParams = playlist.radioEndpoint?.params
+                                        ).toggleLike()
+                                        insert(playlistEntity)
+                                        coroutineScope.launch(Dispatchers.IO) {
+                                            songs.ifEmpty {
+                                                YouTube.playlist(playlist.id).completed()
+                                                    .getOrNull()?.songs.orEmpty()
+                                            }.map { it.toMediaMetadata() }
+                                                .onEach(::insert)
+                                                .mapIndexed { index, song ->
+                                                    PlaylistSongMap(
+                                                        songId = song.id,
+                                                        playlistId = playlistEntity.id,
+                                                        position = index,
+                                                        setVideoId = song.setVideoId
+                                                    )
+                                                }
+                                                .forEach(::insert)
+                                        }
+                                    }
+                                } else {
+                                    database.transaction {
+                                        val currentPlaylist = dbPlaylist!!.playlist
+                                        update(currentPlaylist, playlist)
+                                        update(currentPlaylist.toggleLike())
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(
+                                painter = painterResource(if (dbPlaylist?.playlist?.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border),
+                                tint = if (dbPlaylist?.playlist?.bookmarkedAt != null) MaterialTheme.colorScheme.error else LocalContentColor.current,
+                                contentDescription = null
+                            )
+                        }
+                    }
+                }
+            )
+
+        HorizontalDivider(
+            color = Color.White.copy(alpha = 0.08f),
+            thickness = 0.5.dp,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+        )
+
+        val quickActions = buildList {
+            if (!isGuest) {
+                playlist.playEndpoint?.let { playEndpoint ->
+                    add(
+                        QuickActionItem(
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.play),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            },
+                            text = stringResource(R.string.play),
+                            onClick = {
+                                playerConnection.playQueue(YouTubeQueue(playEndpoint))
+                                onDismiss()
+                            }
+                        )
+                    )
+                }
+                playlist.shuffleEndpoint?.let { shuffleEndpoint ->
+                    add(
+                        QuickActionItem(
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.shuffle),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            },
+                            text = stringResource(R.string.shuffle),
+                            onClick = {
+                                playerConnection.playQueue(YouTubeQueue(shuffleEndpoint), startShuffled = true)
+                                onDismiss()
+                            }
+                        )
+                    )
+                }
+                playlist.radioEndpoint?.let { radioEndpoint ->
+                    add(
+                        QuickActionItem(
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.radio),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            },
+                            text = "Radio",
+                            onClick = {
+                                playerConnection.playQueue(YouTubeQueue(radioEndpoint))
+                                onDismiss()
+                            }
+                        )
+                    )
+                }
+            }
+        }
+
+        if (quickActions.isNotEmpty()) {
+            CompactQuickActionRow(actions = quickActions)
+
+            HorizontalDivider(
+            color = Color.White.copy(alpha = 0.08f),
+            thickness = 0.5.dp,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+        )
+        }
+
+        Material3MenuGroup(
+            items = listOfNotNull(
+                if (!isGuest) {
+                    Material3MenuItemData(
+                        title = { Text(text = stringResource(R.string.play_next)) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.playlist_play),
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        },
+                        onClick = {
+                            coroutineScope.launch {
+                                songs
+                                    .ifEmpty {
+                                        withContext(Dispatchers.IO) {
+                                            YouTube
+                                                .playlist(playlist.id)
+                                                .completed()
+                                                .getOrNull()
+                                                ?.songs
+                                                .orEmpty()
+                                        }
+                                    }.let { songs ->
+                                        playerConnection.playNext(songs.map {
+                                            it.copy(thumbnail = it.thumbnail.resize(1200, 1200))
+                                                .toMediaItem()
+                                        })
+                                    }
+                            }
+                            onDismiss()
+                        }
+                    )
+                } else null,
+                if (!isGuest) {
+                    Material3MenuItemData(
+                        title = { Text(text = stringResource(R.string.add_to_queue)) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.queue_music),
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        },
+                        onClick = {
+                            coroutineScope.launch {
+                                songs
+                                    .ifEmpty {
+                                        withContext(Dispatchers.IO) {
+                                            YouTube
+                                                .playlist(playlist.id)
+                                                .completed()
+                                                .getOrNull()
+                                                ?.songs
+                                                .orEmpty()
+                                        }
+                                    }.let { songs ->
+                                        playerConnection.addToQueue(songs.map { it.toMediaItem() })
+                                    }
+                            }
+                            onDismiss()
+                        }
+                    )
+                } else null,
+                Material3MenuItemData(
+                    title = { Text(text = stringResource(R.string.add_to_playlist)) },
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.playlist_add),
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    },
+                    onClick = {
+                        showChoosePlaylistDialog = true
+                    }
+                ),
+                Material3MenuItemData(
+                    title = {
+                        Text(
+                            text = if (isPinned) "Unpin from Speed dial" else "Pin to Speed dial"
+                        )
+                    },
+                    icon = {
+                        Icon(
+                            painter = painterResource(if (isPinned) R.drawable.remove else R.drawable.add),
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    },
+                    onClick = {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            if (isPinned) {
+                                database.speedDialDao.delete(playlist.id)
+                            } else {
+                                database.speedDialDao.insert(SpeedDialItem.fromYTItem(playlist))
+                            }
+                        }
+                        onDismiss()
+                    }
+                )
+            )
+        )
+
+        HorizontalDivider(
+            color = Color.White.copy(alpha = 0.08f),
+            thickness = 0.5.dp,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+        )
+
+        Material3MenuGroup(
+            items = buildList {
+                if (songs.isNotEmpty()) {
+                    add(
+                        when (downloadState) {
+                            Download.STATE_COMPLETED -> {
+                                Material3MenuItemData(
+                                    title = {
+                                        Text(
+                                            text = stringResource(R.string.remove_download)
+                                        )
+                                    },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.offline),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    },
+                                    onClick = {
+                                        showRemoveDownloadDialog = true
+                                    }
+                                )
+                            }
+                            Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
+                                Material3MenuItemData(
+                                    title = { Text(text = stringResource(R.string.downloading)) },
+                                    icon = {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    },
+                                    onClick = {
+                                        showRemoveDownloadDialog = true
+                                    }
+                                )
+                            }
+                            else -> {
+                                Material3MenuItemData(
+                                    title = { Text(text = stringResource(R.string.action_download)) },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.download),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    },
+                                    onClick = {
+                                        songs.forEach { song ->
+                                            val downloadRequest =
+                                                DownloadRequest.Builder(song.id, song.id.toUri())
+                                                    .setCustomCacheKey(song.id)
+                                                    .setData(song.title.toByteArray())
+                                                    .build()
+                                            DownloadService.sendAddDownload(
+                                                context,
+                                                ExoDownloadService::class.java,
+                                                downloadRequest,
+                                                false
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    )
+                }
+                if (enableExportAsMp3) {
+                    add(
+                        when {
+                            isExporting -> {
+                                Material3MenuItemData(
+                                    title = { Text(text = stringResource(R.string.exporting)) },
+                                    icon = {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    },
+                                    onClick = {}
+                                )
+                            }
+                            isExported -> {
+                                Material3MenuItemData(
+                                    title = { Text(text = stringResource(R.string.action_exported)) },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.folder_managed),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    },
+                                    onClick = {}
+                                )
+                            }
+                            else -> {
+                                Material3MenuItemData(
+                                    title = { Text(text = stringResource(R.string.action_export)) },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.file_export),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    },
+                                    onClick = {
+                                        if (exportDirectoryUri.isBlank()) {
+                                            android.widget.Toast.makeText(context, R.string.export_directory_not_set, android.widget.Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            songs.forEach { song ->
+                                                AudioExportService.start(
+                                                    context = context,
+                                                    songId = song.id,
+                                                    songTitle = song.title,
+                                                    songArtist = song.artists.joinToString { it.name },
+                                                    songAlbum = song.album?.name ?: "",
+                                                    artworkUrl = song.thumbnail ?: "",
+                                                    targetDirectoryUri = exportDirectoryUri,
+                                                )
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    )
+                }
+                add(
+                    Material3MenuItemData(
+                        title = { Text(text = stringResource(R.string.share)) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.share),
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        },
+                        onClick = {
+                            val intent = Intent().apply {
+                                action = Intent.ACTION_SEND
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, playlist.shareLink)
+                            }
+                            context.startActivity(Intent.createChooser(intent, null))
+                            onDismiss()
+                        }
+                    )
+                )
+                if (canSelect) {
+                    add(
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.select)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.select_all),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            },
+                            onClick = {
+                                onDismiss()
+                                selectAction()
+                            }
+                        )
+                    )
+                }
+            }
+        )
+    }
+}

@@ -1,0 +1,60 @@
+*.iml
+.gradle
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+.kotlin/
+
+# Mac
+.DS_Store
+
+# build folders
+build/
+app/build/
+androidApp/build/
+composeApp/build/
+cast/build/
+cast-empty/build/
+crashlytics/build/
+crashlytics-empty/build/
+lastfm/build/
+lastfm-empty/build/
+*/build/
+
+# Gradle
+.gradle/
+
+# Kotlin Multiplatform
+/.kotlin
+
+# Logs
+*.log
+
+# Keystore files
+*.jks
+*.keystore
+Referance/
+
+# Desktop mpv native libraries
+desktop/desktopApp/mpv/*.dll
+desktop/desktopApp/mpv/*.lib
+desktop/desktopApp/mpv/*.def
+
+# Firebase settings for the desktop build (see desktop/desktopApp/build.gradle.kts)
+desktop/firebase.local.properties
+
+# Step-by-step copies of the desktop source made while building it (kept on disk, never committed)
+desktop/backup-*/
+
+# Private or not ours to share
+google-services.json
+app/src/main/res/font/sf_pro_*
+release-*/
+*.apk
+*.aab
+*.msi
