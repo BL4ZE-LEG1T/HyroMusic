@@ -106,7 +106,7 @@ Hyro Music stands on the work of these open-source projects. Thank you to everyo
 
 | Project | What it gave Hyro |
 |:--|:--|
-| **[Echo Music](https://github.com/EchoMusicApp/Echo-Music)** | The Android app that Hyro started from |
+| **[Echo Music](https://github.com/EchoMusicApp/Echo-Music)** | Music recognition |
 | **[Metrolist](https://github.com/MetrolistGroup/Metrolist)** | Code and structure of the Android app |
 | **[Vivi Music](https://github.com/vivizzz007/vivi-music)** | Code in the Android app |
 | **[SimpMusic](https://github.com/maxrave-dev/SimpMusic)** | The way the Windows app plays sound, and a lyrics source |
