@@ -17,7 +17,6 @@
 
 <p align="center">
   <a href="https://github.com/BL4ZE-LEG1T/HyroMusic/releases/latest"><img src="https://img.shields.io/github/v/release/BL4ZE-LEG1T/HyroMusic?style=flat-square&label=version&labelColor=111113&color=3a3c42" alt="Latest version"></a>
-  <a href="https://github.com/BL4ZE-LEG1T/HyroMusic/releases"><img src="https://img.shields.io/github/downloads/BL4ZE-LEG1T/HyroMusic/total?style=flat-square&label=downloads&labelColor=111113&color=3a3c42" alt="Downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-3a3c42?style=flat-square&labelColor=111113" alt="Licence: GPL-3.0"></a>
 </p>
 
