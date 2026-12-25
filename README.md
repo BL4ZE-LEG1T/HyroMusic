@@ -114,7 +114,7 @@ Hyro Music stands on the work of these open-source projects. Thank you to everyo
 | **[Better Lyrics](https://github.com/better-lyrics/better-lyrics)** | Synced lyrics |
 | **[BravePipe](https://github.com/bravepipeproject/BravePipe)** and **[NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor)** | The second way to play a song when the first one fails |
 
-More details are in **[NOTICE.md](NOTICE.md)**.
+Hyro includes code from several of them, changed for Hyro. They are all released under GPL-3.0, like Hyro itself.
 
 ## Good to know
 
