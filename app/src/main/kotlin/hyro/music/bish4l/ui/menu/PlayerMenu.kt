@@ -65,6 +65,7 @@ import hyro.music.bish4l.LocalDownloadUtil
 import hyro.music.bish4l.LocalListenTogetherManager
 import hyro.music.bish4l.LocalPlayerConnection
 import hyro.music.bish4l.R
+import hyro.music.bish4l.playback.MixOutlook
 import hyro.music.bish4l.constants.EnableExportAsMp3Key
 import hyro.music.bish4l.constants.ExportDirectoryUriKey
 import hyro.music.bish4l.constants.ExportedSongIdsKey
@@ -94,6 +95,7 @@ fun PlayerMenu(
     playerBottomSheetState: BottomSheetState,
     isQueueTrigger: Boolean? = false,
     onShowDetailsDialog: () -> Unit,
+    onShowAutomix: () -> Unit = {},
     onDismiss: () -> Unit,
     hazeState: HazeState? = null,
 ) {
@@ -104,6 +106,7 @@ fun PlayerMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val playerConnection = LocalPlayerConnection.current ?: return
+    val mixesSongs = playerConnection.mixOutlook.collectAsState().value.state != MixOutlook.State.OFF
     val effectiveHazeState = hazeState ?: LocalHazeState.current
     CompositionLocalProvider(LocalHazeState provides effectiveHazeState) {
     val castHandler = remember(playerConnection) {
@@ -398,7 +401,7 @@ fun PlayerMenu(
                 )
                 add(
                     Material3MenuItemData(
-                        title = { Text(text = if (showLyricsOnPlayer) "Hide Lyrics" else "Show Lyrics") },
+                        title = { Text(text = stringResource(if (showLyricsOnPlayer) R.string.hide_lyrics_preview else R.string.show_lyrics_preview)) },
                         icon = {
                             Icon(
                                 painter = painterResource(R.drawable.lyrics),
@@ -659,6 +662,22 @@ fun PlayerMenu(
 
         Material3MenuGroup(
             items = buildList {
+                if (mixesSongs) add(
+                    Material3MenuItemData(
+                        title = { Text(text = stringResource(R.string.automix_overview)) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.mix),
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        },
+                        onClick = {
+                            onShowAutomix()
+                            onDismiss()
+                        }
+                    )
+                )
                 add(
                     Material3MenuItemData(
                         title = { Text(text = stringResource(R.string.details)) },

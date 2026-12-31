@@ -65,12 +65,15 @@ import hyro.music.bish4l.LocalDatabase
 import hyro.music.bish4l.LocalDownloadUtil
 import hyro.music.bish4l.LocalPlayerConnection
 import hyro.music.bish4l.R
+import hyro.music.bish4l.playback.MixOutlook
 import hyro.music.bish4l.constants.ListItemHeight
 import hyro.music.bish4l.constants.PlayerBackgroundStyle
 import hyro.music.bish4l.constants.PlayerBackgroundStyleKey
+import hyro.music.bish4l.constants.ShowLyricsOnPlayerKey
 import hyro.music.bish4l.ui.component.PlayerBackgroundStyleDialog
 import hyro.music.bish4l.ui.component.getDisplayName
 import hyro.music.bish4l.utils.rememberEnumPreference
+import hyro.music.bish4l.utils.rememberPreference
 import hyro.music.bish4l.extensions.toggleRepeatMode
 import hyro.music.bish4l.models.MediaMetadata
 import hyro.music.bish4l.models.toMediaMetadata
@@ -89,6 +92,7 @@ fun OldPlayerMenu(
     navController: NavController,
     playerBottomSheetState: BottomSheetState,
     onShowDetailsDialog: () -> Unit,
+    onShowAutomix: () -> Unit = {},
     onDismiss: () -> Unit,
     hazeState: HazeState? = null,
 ) {
@@ -99,6 +103,8 @@ fun OldPlayerMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val playerConnection = LocalPlayerConnection.current ?: return
+    val mixesSongs = playerConnection.mixOutlook.collectAsState().value.state != MixOutlook.State.OFF
+    val (showLyricsOnPlayer, onShowLyricsOnPlayerChange) = rememberPreference(ShowLyricsOnPlayerKey, defaultValue = true)
     val effectiveHazeState = hazeState ?: LocalHazeState.current
     CompositionLocalProvider(LocalHazeState provides effectiveHazeState) {
     val coroutineScope = rememberCoroutineScope()
@@ -531,6 +537,34 @@ fun OldPlayerMenu(
                         onDismiss()
                     }
                 )
+                val lyricsPreviewItem = Material3MenuItemData(
+                    title = { Text(text = stringResource(if (showLyricsOnPlayer) R.string.hide_lyrics_preview else R.string.show_lyrics_preview)) },
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.lyrics),
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    },
+                    onClick = {
+                        onShowLyricsOnPlayerChange(!showLyricsOnPlayer)
+                        onDismiss()
+                    }
+                )
+                val automixItem = if (mixesSongs) Material3MenuItemData(
+                    title = { Text(text = stringResource(R.string.automix_overview)) },
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.mix),
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    },
+                    onClick = {
+                        onShowAutomix()
+                        onDismiss()
+                    }
+                ) else null
                 // 11. Equalizer
                 val equalizerItem = Material3MenuItemData(
                     title = { Text(text = stringResource(R.string.equalizer)) },
@@ -557,6 +591,8 @@ fun OldPlayerMenu(
                     refetchItem,
                     playerBackgroundItem,
                     viewArtistItem,
+                    lyricsPreviewItem,
+                    automixItem,
                     detailsItem,
                     equalizerItem
                 )

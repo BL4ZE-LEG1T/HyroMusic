@@ -46,6 +46,7 @@ fun CollectionHeader(
     owner: String? = null,
     explicit: Boolean = false,
     isPlaying: Boolean = false,
+    below: @Composable () -> Unit = {},
     cover: @Composable BoxScope.() -> Unit,
 ) {
     Column(
@@ -114,6 +115,7 @@ fun CollectionHeader(
             trailing = trailing,
             modifier = Modifier.padding(horizontal = 24.dp),
         )
+        below()
     }
 }
 

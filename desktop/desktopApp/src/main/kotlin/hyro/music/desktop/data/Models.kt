@@ -53,6 +53,8 @@ data class LocalPlaylist(
     val tracks: List<Track> = emptyList(),
     /** Its id in the signed-in account, once it is there. */
     val remoteId: String? = null,
+    /** A picture of its own: a file in [LibraryStore.covers]. */
+    val cover: String? = null,
 )
 
 data class Section(val title: String, val items: List<Media>)

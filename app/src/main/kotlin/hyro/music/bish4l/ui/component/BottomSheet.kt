@@ -122,7 +122,7 @@ fun BottomSheet(
                 onBack = state::collapseSoft
             )
 
-            if ((onDismiss == null || !state.isDismissed) && (state.progress > 0f || state.isExpanded)) {
+            if ((onDismiss == null || !state.isDismissed) && (state.isOpening || state.isExpanded)) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -157,7 +157,7 @@ fun BottomSheet(
             modifier = modifier
                 .fillMaxSize()
                 .then(
-                    if (state.progress > 0f || state.isExpanded) {
+                    if (state.isOpening || state.isExpanded) {
                         Modifier.haze(state = hazeState)
                     } else {
                         Modifier
@@ -203,6 +203,9 @@ class BottomSheetState(
     val progress by derivedStateOf {
         1f - (animatable.upperBound!! - animatable.value) / (animatable.upperBound!! - collapsedBound)
     }
+
+    /** Changes once when the sheet leaves its place, while [progress] changes in every frame of the way. */
+    val isOpening by derivedStateOf { progress > 0f }
 
     fun collapse(animationSpec: AnimationSpec<Dp> = SpringSpec(), initialVelocity: Dp = 0.dp) {
         onAnchorChanged(collapsedAnchor)

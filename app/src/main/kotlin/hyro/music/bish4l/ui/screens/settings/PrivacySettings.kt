@@ -8,14 +8,12 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -33,6 +31,9 @@ import androidx.navigation.NavController
 import hyro.music.bish4l.LocalDatabase
 import hyro.music.bish4l.LocalPlayerAwareWindowInsets
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
+import hyro.music.bish4l.ui.component.SettingsSwitch
 import hyro.music.bish4l.constants.DisableScreenshotKey
 import hyro.music.bish4l.constants.PauseListenHistoryKey
 import hyro.music.bish4l.constants.PauseSearchHistoryKey
@@ -135,6 +136,7 @@ highlightKey: String? = null) {
         )
     }
 
+    val pageTitle = stringResource(R.string.privacy)
     Column(
         Modifier
             .windowInsetsPadding(
@@ -152,6 +154,7 @@ highlightKey: String? = null) {
                 )
             )
         )
+        SettingsTitle(pageTitle)
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -160,29 +163,20 @@ highlightKey: String? = null) {
             items = listOf(
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.pause_listen_history)),
-                    icon = painterResource(R.drawable.history),
+                    icon = painterResource(R.drawable.settings_pause),
                     title = { Text(stringResource(R.string.pause_listen_history)) },
                     description = { Text(stringResource(R.string.pause_listen_history_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = pauseListenHistory,
                             onCheckedChange = onPauseListenHistoryChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (pauseListenHistory) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(androidx.compose.material3.SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onPauseListenHistoryChange(!pauseListenHistory) }
                 ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.clear_listen_history)),
-                    icon = painterResource(R.drawable.delete_history),
+                    icon = painterResource(R.drawable.settings_delete),
                     title = { Text(stringResource(R.string.clear_listen_history)) },
                     description = { Text(stringResource(R.string.clear_listen_history_desc)) },
                     onClick = { showClearListenHistoryDialog = true }
@@ -199,29 +193,20 @@ highlightKey: String? = null) {
             items = listOf(
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.pause_search_history)),
-                    icon = painterResource(R.drawable.search_off),
+                    icon = painterResource(R.drawable.settings_pause_search),
                     title = { Text(stringResource(R.string.pause_search_history)) },
                     description = { Text(stringResource(R.string.pause_search_history_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = pauseSearchHistory,
                             onCheckedChange = onPauseSearchHistoryChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (pauseSearchHistory) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(androidx.compose.material3.SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onPauseSearchHistoryChange(!pauseSearchHistory) }
                 ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.clear_search_history)),
-                    icon = painterResource(R.drawable.clear_all),
+                    icon = painterResource(R.drawable.settings_delete),
                     title = { Text(stringResource(R.string.clear_search_history)) },
                     description = { Text(stringResource(R.string.clear_search_history_desc)) },
                     onClick = { showClearSearchHistoryDialog = true }
@@ -238,22 +223,13 @@ highlightKey: String? = null) {
             items = listOf(
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.disable_screenshot)),
-                    icon = painterResource(R.drawable.screenshot),
+                    icon = painterResource(R.drawable.settings_screenshot),
                     title = { Text(stringResource(R.string.disable_screenshot)) },
                     description = { Text(stringResource(R.string.disable_screenshot_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = disableScreenshot,
                             onCheckedChange = onDisableScreenshotChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (disableScreenshot) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(androidx.compose.material3.SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onDisableScreenshotChange(!disableScreenshot) }
@@ -266,7 +242,7 @@ highlightKey: String? = null) {
     }
 
     TopAppBar(
-        title = { Text(stringResource(R.string.privacy)) },
+        title = { SettingsBarTitle(pageTitle) { scrollState.value > 120 } },
         navigationIcon = {
             IconButton(
                 onClick = navController::navigateUp,

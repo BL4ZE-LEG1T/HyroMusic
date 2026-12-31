@@ -1,5 +1,6 @@
 package hyro.music.desktop.ui.screens
 
+import hyro.music.desktop.ui.components.PlaylistCover
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -57,6 +58,7 @@ import hyro.music.desktop.ui.video.VideoQualities
 import hyro.music.desktop.ui.video.videoQualityName
 import hyro.music.desktop.ui.MenuEntry
 import hyro.music.desktop.ui.Route
+import hyro.music.desktop.ui.downloadMenu
 import hyro.music.desktop.ui.components.Art
 import hyro.music.desktop.ui.components.CardGap
 import hyro.music.desktop.ui.components.CellRow
@@ -90,7 +92,7 @@ import kotlinx.coroutines.sync.withPermit
 import hyro.music.desktop.update.Updater
 import java.awt.Desktop
 
-private enum class Sort(val label: String) { RECENT("Recent"), TITLE("A to Z") }
+internal enum class Sort(val label: String) { RECENT("Recent"), TITLE("A to Z") }
 
 // Everything in your library counts: what you saved, and what comes with songs you liked or put in a playlist.
 
@@ -280,15 +282,7 @@ fun SongsScreen() {
 }
 
 @Composable
-fun DownloadedScreen() {
-    val app = LocalApp.current
-    Page("Downloaded") {
-        item { Nothing(HyroIcons.Download, "Downloads are coming soon", "For now, songs play over the internet.", "Go to Home") { app.go(Route.Home) } }
-    }
-}
-
-@Composable
-private fun Nothing(icon: ImageVector, title: String, text: String, action: String, onAction: () -> Unit) =
+internal fun Nothing(icon: ImageVector, title: String, text: String, action: String, onAction: () -> Unit) =
     Box(Modifier.fillMaxWidth(), Alignment.Center) { Message(icon, title, text, action = action, onAction = onAction) }
 
 /** Liked songs and playlists made here first, then the ones saved from the catalog. */
@@ -329,7 +323,7 @@ private fun LikedCard(app: AppState, modifier: Modifier) {
             listOf(
                 MenuEntry("Play", HyroIcons.Play) { app.player.play(liked) },
                 MenuEntry("Shuffle", HyroIcons.Shuffle) { app.player.playShuffled(liked) },
-            )
+            ) + app.downloadMenu("Liked songs", liked)
         },
         onPlay = { app.player.play(liked) }, onClick = { app.go(Route.Liked) },
     ) { IconTile(HyroIcons.HeartFilled, it) }
@@ -339,7 +333,7 @@ private fun LikedCard(app: AppState, modifier: Modifier) {
 private fun PlaylistCard(app: AppState, playlist: LocalPlaylist, modifier: Modifier) = CoverCard(
     playlist.name, songCount(playlist.tracks.size), modifier, menu = { app.localPlaylistMenu(playlist) },
     onPlay = { app.player.play(playlist.tracks) }.takeIf { playlist.tracks.isNotEmpty() }, onClick = { app.go(Route.LocalPlaylist(playlist.id)) },
-) { Collage(playlist.tracks, it.coverShadow()) }
+) { PlaylistCover(playlist, it.coverShadow()) }
 
 @Composable
 fun SettingsScreen() {

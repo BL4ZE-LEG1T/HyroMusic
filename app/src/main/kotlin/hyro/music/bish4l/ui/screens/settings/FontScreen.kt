@@ -3,7 +3,6 @@ package hyro.music.bish4l.ui.screens.settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,14 +26,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -46,7 +43,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import hyro.music.bish4l.LocalPlayerAwareWindowInsets
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.pageInk
+import hyro.music.bish4l.ui.component.frosted
+import hyro.music.bish4l.ui.component.SettingsHeading
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
 import hyro.music.bish4l.constants.AppFont
 import hyro.music.bish4l.constants.AppFontKey
 import hyro.music.bish4l.constants.DEFAULT_APP_FONT
@@ -103,7 +108,7 @@ fun FontScreen(
                     )
                 )
                 .verticalScroll(scrollState)
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
         ) {
             Spacer(
                 Modifier.windowInsetsPadding(
@@ -113,31 +118,17 @@ fun FontScreen(
                 )
             )
 
-            Spacer(modifier = Modifier.height(56.dp))
-
-            Text(
-                text = "Font",
-                fontSize = 34.sp,
-                lineHeight = 40.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 16.dp)
-            )
+            SettingsTitle("Font", bottom = 16.dp)
 
             // Live Preview Card
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                ),
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer {
                         scaleX = previewScale.value
                         scaleY = previewScale.value
                     }
+                    .frosted(RoundedCornerShape(24.dp))
             ) {
                 Column(
                     modifier = Modifier
@@ -222,15 +213,7 @@ fun FontScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            Text(
-                text = "CHOOSE FONT",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    letterSpacing = 0.8.sp
-                ),
-                modifier = Modifier.padding(start = 4.dp, bottom = 12.dp)
-            )
+            SettingsHeading("Choose font")
 
             // Font Options
             FontOptionCard(
@@ -273,7 +256,7 @@ fun FontScreen(
         }
 
         TopAppBar(
-            title = { },
+            title = { SettingsBarTitle("Font") { scrollState.value > 120 } },
             navigationIcon = {
                 IconButton(
                     onClick = navController::navigateUp,
@@ -285,10 +268,6 @@ fun FontScreen(
                     )
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent
-            ),
-            scrollBehavior = scrollBehavior
         )
     }
 }
@@ -302,30 +281,18 @@ private fun FontOptionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(20.dp)
-    val backgroundColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
-    val borderColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-    }
-    val borderWidth = if (isSelected) 2.dp else 1.dp
-
-    Surface(
-        onClick = onClick,
-        shape = shape,
-        color = backgroundColor,
-        border = BorderStroke(borderWidth, borderColor),
-        modifier = modifier.fillMaxWidth()
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .frosted(shape)
+            .then(if (isSelected) Modifier.border(1.5.dp, pageInk, shape) else Modifier)
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -355,7 +322,7 @@ private fun FontOptionCard(
             if (isSelected) {
                 Spacer(modifier = Modifier.width(16.dp))
                 Icon(
-                    painter = painterResource(R.drawable.check),
+                    painter = painterResource(R.drawable.settings_check),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(24.dp)

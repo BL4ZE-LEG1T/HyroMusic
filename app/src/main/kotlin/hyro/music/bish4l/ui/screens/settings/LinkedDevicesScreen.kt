@@ -28,15 +28,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.Material3SettingsItem
+import hyro.music.bish4l.ui.component.Material3SettingsGroup
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
 import hyro.music.bish4l.ui.component.IconButton
 import hyro.music.bish4l.ui.utils.backToMain
 import hyro.music.bish4l.utils.DesktopLink
@@ -74,24 +76,24 @@ fun LinkedDevicesScreen(navController: NavController, scrollBehavior: TopAppBarS
         }
     }
 
+    val scrollState = rememberScrollState()
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.linked_devices)) },
+                title = { SettingsBarTitle(stringResource(R.string.linked_devices)) { scrollState.value > 120 } },
                 navigationIcon = {
                     IconButton(onClick = navController::navigateUp, onLongClick = navController::backToMain) {
                         Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
                     }
                 },
-                scrollBehavior = scrollBehavior,
             )
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+            Modifier.padding(padding).fillMaxSize().verticalScroll(scrollState).padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            SettingsTitle(stringResource(R.string.linked_devices))
             val list = devices
             when {
                 relay == null -> Text(stringResource(R.string.link_not_set_up), style = MaterialTheme.typography.bodyLarge)
@@ -101,23 +103,27 @@ fun LinkedDevicesScreen(navController: NavController, scrollBehavior: TopAppBarS
                     Button(onClick = { reload++ }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.link_try_again)) }
                 }
                 list == null -> Row(Modifier.fillMaxWidth().padding(top = 32.dp), Arrangement.Center) { CircularProgressIndicator() }
-                else -> list.forEach { device ->
-                    val mine = device.id == me
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(device.name, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                when {
-                                    mine -> stringResource(R.string.linked_this_phone)
-                                    device.kind == "phone" -> stringResource(R.string.linked_phone, activeText(device.seen))
-                                    else -> stringResource(R.string.linked_computer, activeText(device.seen))
-                                },
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (!mine) OutlinedButton(onClick = { removing = device }) { Text(stringResource(R.string.linked_log_out)) }
-                    }
-                }
+                else -> Material3SettingsGroup(
+                    items = list.map { device ->
+                        val mine = device.id == me
+                        Material3SettingsItem(
+                            icon = painterResource(if (device.kind == "phone") R.drawable.settings_screen else R.drawable.settings_desktop),
+                            title = { Text(device.name) },
+                            description = {
+                                Text(
+                                    when {
+                                        mine -> stringResource(R.string.linked_this_phone)
+                                        device.kind == "phone" -> stringResource(R.string.linked_phone, activeText(device.seen))
+                                        else -> stringResource(R.string.linked_computer, activeText(device.seen))
+                                    },
+                                )
+                            },
+                            trailingContent = if (mine) null else ({
+                                OutlinedButton(onClick = { removing = device }) { Text(stringResource(R.string.linked_log_out)) }
+                            }),
+                        )
+                    },
+                )
             }
             if (list != null && problem == null) PhonePlaylistsOffer(Modifier.padding(top = 16.dp))
         }

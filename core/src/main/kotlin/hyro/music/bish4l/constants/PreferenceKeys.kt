@@ -201,6 +201,8 @@ val CrossfadeEnabledKey = booleanPreferencesKey("crossfadeEnabled")
 val CrossfadeDurationKey = floatPreferencesKey("crossfadeDuration")
 val CrossfadeGaplessKey = booleanPreferencesKey("crossfadeGapless")
 val AutomixCrossfadeKey = booleanPreferencesKey("automixCrossfade")
+/** The own playlist the queue came from, for its Mix. Empty when it came from somewhere else. */
+val QueuePlaylistIdKey = stringPreferencesKey("queuePlaylistId")
 val AutomixDebugOverlayKey = booleanPreferencesKey("automixDebugOverlay")
 
 

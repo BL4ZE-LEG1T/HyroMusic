@@ -214,6 +214,8 @@ import hyro.music.bish4l.ui.component.CastButton
 import dev.chrisbanes.haze.HazeState
 import hyro.music.bish4l.ui.component.LocalBottomSheetPageState
 import hyro.music.bish4l.ui.component.LocalHazeState
+import hyro.music.bish4l.ui.component.rememberReadySheetState
+import hyro.music.bish4l.app.AudioDeviceBottomSheet
 import hyro.music.bish4l.ui.component.LocalMenuState
 import hyro.music.bish4l.ui.component.Lyrics
 import hyro.music.bish4l.ui.component.PlayerSliderTrack
@@ -326,6 +328,8 @@ fun BottomSheetPlayer(
     val playerConnection = LocalPlayerConnection.current ?: return
     val perfProfile = LocalPerformanceProfile.current
     val playerHazeState = remember { HazeState() }
+    val soundSheet = rememberReadySheetState()
+    var showAutomix by remember { mutableStateOf(false) }
 
     val (useNewPlayerDesign, onUseNewPlayerDesignChange) = rememberPreference(
         UseNewPlayerDesignKey,
@@ -976,6 +980,11 @@ fun BottomSheetPlayer(
 
 
     LaunchedEffect(isPlaying, isCasting, state.isCollapsed, state.isDismissed) {
+        // Nothing counts while only the mini player shows, so a paused song needs its place read when the player opens.
+        if (!isCasting && sliderPosition == null) {
+            position = playerConnection.player.currentPosition
+            duration = playerConnection.player.duration
+        }
         if (!isCasting && isPlaying && !state.isDismissed) {
             val pollIntervalMs = if (state.isCollapsed) 250L else 100L
             while (isActive) {
@@ -1959,6 +1968,7 @@ fun BottomSheetPlayer(
                                                             }
                                                         }
                                                     },
+                                                    onShowAutomix = { showAutomix = true },
                                                     onDismiss = menuState::dismiss,
                                                     hazeState = playerHazeState,
                                                 )
@@ -2970,10 +2980,19 @@ fun BottomSheetPlayer(
                     showInlineLyrics = !showInlineLyrics
                 },
                 hazeState = playerHazeState,
+                onShowSound = soundSheet::open,
+                onShowAutomix = { showAutomix = true },
             )
         }
         }
     }
+
+    // On top of the player and not in it: its glass blurs all that the player shows.
+    CompositionLocalProvider(LocalHazeState provides playerHazeState) {
+        AudioDeviceBottomSheet(soundSheet, prepare = state.isExpanded)
+        if (showAutomix) AutomixOverview(onDismiss = { showAutomix = false })
+    }
+    LaunchedEffect(state.isExpanded) { if (!state.isExpanded) soundSheet.close() }
 }
 
 @Composable

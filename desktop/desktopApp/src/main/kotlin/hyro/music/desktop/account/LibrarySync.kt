@@ -17,6 +17,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
+import java.security.MessageDigest
 
 /** The library inside the account. Every call either does all of its work or throws. */
 interface RemoteLibrary {
@@ -25,7 +27,11 @@ interface RemoteLibrary {
     /** The session is no longer accepted. */
     class Refused : Exception("Session refused")
 
-    class OwnPlaylist(val id: String, val name: String)
+    /** YouTube doesn't take this picture. */
+    class PictureRefused : Exception("Picture refused")
+
+    /** [cover] is the address of a picture the person chose. Without [coverKnown] YouTube didn't say whether there is one. */
+    class OwnPlaylist(val id: String, val name: String, val cover: String? = null, val coverKnown: Boolean = cover != null)
 
     /** A null list means YouTube gave no clear answer, which is not the same as an empty one. */
     class Saved(val albums: List<Collection>?, val artists: List<Collection>?, val playlists: List<Collection>?, val own: List<OwnPlaylist>?)
@@ -38,6 +44,11 @@ interface RemoteLibrary {
     suspend fun createPlaylist(name: String): String
     suspend fun renamePlaylist(playlistId: String, name: String)
     suspend fun deletePlaylist(playlistId: String)
+    suspend fun setCover(playlistId: String, picture: ByteArray)
+    suspend fun removeCover(playlistId: String)
+
+    /** Null when it can't be fetched right now. */
+    suspend fun picture(url: String): ByteArray?
     suspend fun addTrack(playlistId: String, trackId: String)
     suspend fun removeTracks(playlistId: String, trackIds: Set<String>)
     suspend fun history(): List<Track>
@@ -119,6 +130,7 @@ class LibrarySync(
                 saved = l.saved.filter { it.id !in l.synced.saved },
             )
         }
+        store.tidyCovers()
     }
 
     /** Adds what is listened to here to the account's history. */
@@ -254,17 +266,49 @@ class LibrarySync(
                             val name = if (playlist.name == before.name) list.name else playlist.name
                             l.copy(
                                 playlists = l.playlists.map { if (it.id == playlist.id) it.copy(name = name, tracks = merged.items) else it },
-                                synced = l.synced.with(list.id, KnownPlaylist(list.name, merged.known, seen = true)),
+                                synced = l.synced.with(list.id, before.copy(name = list.name, tracks = merged.known, seen = true)),
                             )
                         }
                     }
                 }
             }
+            part { fetchCover(list) }
         }
         // Gone from the account. The same caution as for likes: not when everything seems gone.
         val gone = store.library.synced.playlists.filter { (id, p) -> id !in ids && p.seen }.keys
         if (own.isNotEmpty() && (gone.size <= 3 || gone.size * 2 <= store.library.synced.playlists.size)) update { l ->
             l.copy(playlists = l.playlists.filter { it.remoteId !in gone }, synced = l.synced.copy(playlists = l.synced.playlists - gone))
+        }
+        if (active) store.tidyCovers()
+    }
+
+    /**
+     * A picture chosen on another device. YouTube's addresses change by themselves, so only a picture
+     * that looks different counts as a new one, and what was just sent from here isn't taken back.
+     */
+    private suspend fun fetchCover(list: RemoteLibrary.OwnPlaylist) {
+        if (!list.coverKnown) return
+        val before = store.library.synced.playlists[list.id] ?: return
+        if (list.cover == before.coverUrl) return
+        val picture = if (list.cover == null) null else remote.picture(list.cover) ?: return
+        val hash = picture?.let { bytes -> MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) } }
+        update { l ->
+            val playlist = l.playlists.find { it.remoteId == list.id } ?: return@update l
+            val known = l.synced.playlists[list.id] ?: return@update l
+            // Changed here in the meantime: that goes to the account next.
+            if (playlist.cover != known.cover) return@update l
+            val justSent = known.coverSentAt != null && now() - known.coverSentAt < 10 * 60_000
+            fun agreed(cover: String?) = l.copy(
+                playlists = l.playlists.map { if (it.id == playlist.id) it.copy(cover = cover) else it },
+                synced = l.synced.with(list.id, known.copy(cover = cover, coverUrl = list.cover, coverHash = hash)),
+            )
+            when {
+                hash != null && hash == known.coverHash -> agreed(playlist.cover)
+                // On its way in, or already there.
+                justSent && playlist.cover != null -> if (picture == null) l else agreed(playlist.cover)
+                justSent && picture != null -> l
+                else -> agreed(picture?.let(store::keepCover))
+            }
         }
     }
 
@@ -341,6 +385,7 @@ class LibrarySync(
             if (track.id in known().tracks || store.playlist(id)?.tracks?.any { it.id == track.id } != true) continue
             if (change("$there/${track.id}") { remote.addTrack(there, track.id) }) note { it.copy(tracks = it.tracks.added(track.id)) }
         }
+        sendCover(id, there)
         val here = store.playlist(id)?.tracks?.mapTo(HashSet()) { it.id } ?: return
         val removed = known().tracks.all - here
         if (removed.isEmpty()) return
@@ -351,6 +396,36 @@ class LibrarySync(
         remote.removeTracks(there, removed)
         removed.forEach { removedAt["$there/$it"] = now() }
         note { p -> p.copy(tracks = Known(p.tracks.seen - removed, p.tracks.sent - removed)) }
+    }
+
+    private suspend fun sendCover(id: String, there: String) {
+        val cover = store.playlist(id)?.cover
+        val known = store.library.synced.playlists[there] ?: return
+        if (cover == known.cover) return
+        var trouble: Exception? = null
+        try {
+            if (cover == null) remote.removeCover(there)
+            else remote.setCover(there, runCatching { File(store.covers, cover).readBytes() }.getOrNull() ?: return)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RemoteLibrary.Offline) {
+            throw e
+        } catch (e: RemoteLibrary.Refused) {
+            throw e
+        } catch (e: Exception) {
+            trouble = e
+        }
+        // Noted either way: sending the same picture again and again wouldn't change YouTube's mind.
+        update { l ->
+            val noted = l.synced.playlists[there] ?: return@update l
+            l.copy(synced = l.synced.with(there, noted.copy(cover = cover, coverSentAt = if (trouble == null) now() else noted.coverSentAt)))
+        }
+        when {
+            trouble == null -> delay(pause)
+            cover == null -> say("The picture is gone from this PC, but YouTube Music still shows it")
+            trouble is RemoteLibrary.PictureRefused -> say("YouTube refused this picture, so it only shows on this PC. Check that your channel is verified at youtube.com/verify.")
+            else -> say("Couldn't send the picture to YouTube Music, so it only shows on this PC")
+        }
     }
 
     private suspend fun removals(kind: String, known: Set<String>, here: (Library) -> List<String>, remove: suspend (String) -> Unit) {

@@ -6,6 +6,7 @@ import com.sun.jna.Function
 import com.sun.jna.Native
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
+import com.sun.jna.platform.win32.WinUser
 import com.sun.jna.ptr.IntByReference
 import java.awt.Cursor
 import java.awt.Dimension
@@ -34,7 +35,7 @@ object WindowResizeHelper {
         updateMaximizedBounds(window)
 
         // 2. Enable Windows Snap via native WS_THICKFRAME if on Windows
-        enableWindowsSnap(window)
+        showFrame(window, true)
 
         // 3. Attach AWT Mouse Listeners for edge and corner resizing
         val resizer = EdgeResizer(window)
@@ -82,7 +83,11 @@ object WindowResizeHelper {
         }
     }
 
-    private fun enableWindowsSnap(window: Window) {
+    /**
+     * The frame lets a window be resized and snapped, and it is see-through. A window that fills the
+     * screen would show what is behind it along every edge, so it goes without until it is smaller again.
+     */
+    fun showFrame(window: Window, shown: Boolean) {
         try {
             val osName = System.getProperty("os.name")?.lowercase() ?: ""
             if (!osName.contains("win")) return
@@ -94,7 +99,12 @@ object WindowResizeHelper {
             val gwlStyle = -16
             val wsThickFrame = 0x00040000
             val currentStyle = user32.GetWindowLong(hwnd, gwlStyle)
-            user32.SetWindowLong(hwnd, gwlStyle, currentStyle or wsThickFrame)
+            val wanted = if (shown) currentStyle or wsThickFrame else currentStyle and wsThickFrame.inv()
+            if (wanted == currentStyle) return
+            user32.SetWindowLong(hwnd, gwlStyle, wanted)
+            // Windows measures the frame again only when it is told that it changed.
+            val sameSizePlaceAndOrder = WinUser.SWP_NOSIZE or WinUser.SWP_NOMOVE or WinUser.SWP_NOZORDER or WinUser.SWP_NOACTIVATE
+            user32.SetWindowPos(hwnd, null, 0, 0, 0, 0, sameSizePlaceAndOrder or WinUser.SWP_FRAMECHANGED)
         } catch (_: Throwable) {
             // Graceful fallback if JNA native access is restricted
         }

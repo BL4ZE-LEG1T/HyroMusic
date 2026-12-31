@@ -16,12 +16,16 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 
+/** Surfaces that can share one glass modifier: the tabs, the search circle and the mini player, and one to spare. */
+private const val OUTLINES_KEPT = 4
+
 @Immutable
 internal class ShapeProvider(val shapeBlock: () -> Shape) {
 
     private var _shape: Shape? = null
-    private var _outline: Outline? = null
-    private var _size: Size = Size.Unspecified
+    // Vendored change: upstream remembers one outline, which surfaces of different sizes sharing
+    // this modifier take from each other in every frame. The latest is first.
+    private val outlines = ArrayDeque<Pair<Size, Outline>>(OUTLINES_KEPT)
     private var _layoutDirection: LayoutDirection? = null
     private var _density: Float? = null
 
@@ -38,16 +42,19 @@ internal class ShapeProvider(val shapeBlock: () -> Shape) {
             val shape = shapeBlock()
             if (_shape != shape) {
                 _shape = shape
-                _outline = null
+                outlines.clear()
             }
-            if (_outline == null || _size != size || _layoutDirection != layoutDirection || _density != density.density) {
-                _size = size
+            if (_layoutDirection != layoutDirection || _density != density.density) {
+                outlines.clear()
                 _layoutDirection = layoutDirection
                 _density = density.density
-                _outline = shape.createOutline(size, layoutDirection, density)
             }
+            outlines.firstOrNull { it.first == size }?.let { return it.second }
 
-            return _outline!!
+            val outline = shape.createOutline(size, layoutDirection, density)
+            if (outlines.size == OUTLINES_KEPT) outlines.removeLast()
+            outlines.addFirst(size to outline)
+            return outline
         }
     }
 }

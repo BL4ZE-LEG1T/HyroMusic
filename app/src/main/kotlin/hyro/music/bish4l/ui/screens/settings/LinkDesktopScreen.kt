@@ -45,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -58,6 +57,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
+import com.music.innertube.utils.parseCookieString
+import hyro.music.bish4l.utils.rememberPreference
+import hyro.music.bish4l.constants.InnerTubeCookieKey
 import hyro.music.bish4l.ui.component.IconButton
 import hyro.music.bish4l.ui.utils.backToMain
 import hyro.music.bish4l.utils.DesktopLink
@@ -132,26 +136,33 @@ fun LinkDesktopScreen(navController: NavController, scrollBehavior: TopAppBarScr
         navController.navigateUp()
     }
 
+    val scrollState = rememberScrollState()
+    val cookie by rememberPreference(InnerTubeCookieKey, "")
+    val isLoggedIn = remember(cookie) { "SAPISID" in parseCookieString(cookie) }
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.link_desktop_title)) },
+                title = { SettingsBarTitle(stringResource(R.string.link_desktop_title)) { scrollState.value > 120 } },
                 navigationIcon = {
                     IconButton(onClick = navController::navigateUp, onLongClick = navController::backToMain) {
                         Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
                     }
                 },
-                scrollBehavior = scrollBehavior,
             )
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+            Modifier.padding(padding).fillMaxSize().verticalScroll(scrollState).padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            SettingsTitle(stringResource(R.string.link_desktop_title))
             if (relay == null) {
                 Text(stringResource(R.string.link_not_set_up), style = MaterialTheme.typography.bodyLarge)
+                return@Column
+            }
+            if (!isLoggedIn) {
+                Text(stringResource(R.string.link_not_signed_in), style = MaterialTheme.typography.bodyLarge)
+                Button(onClick = { navController.navigate("login") }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_login)) }
                 return@Column
             }
             when (val current = step) {

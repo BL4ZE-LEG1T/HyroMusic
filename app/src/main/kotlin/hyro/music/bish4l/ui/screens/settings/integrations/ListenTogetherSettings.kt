@@ -40,8 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -69,6 +67,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import hyro.music.bish4l.LocalPlayerAwareWindowInsets
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.Material3SettingsItem
+import hyro.music.bish4l.ui.component.Material3SettingsGroup
+import hyro.music.bish4l.ui.component.BetaBadge
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
+import hyro.music.bish4l.ui.component.SettingsSwitch
 import hyro.music.bish4l.constants.ListenTogetherAutoApprovalKey
 import hyro.music.bish4l.constants.ListenTogetherInTopBarKey
 import hyro.music.bish4l.constants.ListenTogetherServerUrlKey
@@ -83,8 +87,6 @@ import hyro.music.bish4l.listentogether.LogLevel
 import hyro.music.bish4l.listentogether.ServerSource
 import hyro.music.bish4l.ui.component.DefaultDialog
 import hyro.music.bish4l.ui.component.IconButton
-import hyro.music.bish4l.ui.component.IntegrationCard
-import hyro.music.bish4l.ui.component.IntegrationCardItem
 import hyro.music.bish4l.ui.utils.backToMain
 import hyro.music.bish4l.utils.RemoteFlags
 import hyro.music.bish4l.utils.rememberPreference
@@ -234,10 +236,11 @@ fun ListenTogetherSettings(
         )
     }
 
+    val scrollState = rememberScrollState()
     Column(
         Modifier
             .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal))
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scrollState),
     ) {
         Spacer(
             Modifier.windowInsetsPadding(
@@ -246,11 +249,11 @@ fun ListenTogetherSettings(
         )
 
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            IntegrationCard(
-                title = stringResource(R.string.listen_together),
+            SettingsTitle(stringResource(R.string.listen_together), bottom = 20.dp, badge = { BetaBadge() })
+            Material3SettingsGroup(
                 items = listOf(
-                    IntegrationCardItem(
-                        icon = painterResource(if (inActiveRoom) R.drawable.group_filled else R.drawable.group_outlined),
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.settings_group),
                         title = {
                             BetaTitle(
                                 if (inActiveRoom) stringResource(R.string.open_room)
@@ -273,11 +276,11 @@ fun ListenTogetherSettings(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            IntegrationCard(
+            Material3SettingsGroup(
                 title = stringResource(R.string.settings),
                 items = listOf(
-                    IntegrationCardItem(
-                        icon = painterResource(R.drawable.person),
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.settings_account),
                         title = { Text(stringResource(R.string.listen_together_blocked_users)) },
                         description = {
                             Text(
@@ -289,8 +292,8 @@ fun ListenTogetherSettings(
                         },
                         onClick = if (blockedUsernames.isNotEmpty()) ({ showBlockedUsersDialog = true }) else null,
                     ),
-                    IntegrationCardItem(
-                        icon = painterResource(R.drawable.cloud),
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.settings_cloud),
                         title = { Text(stringResource(R.string.listen_together_server_url)) },
                         description = {
                             Text(
@@ -305,8 +308,8 @@ fun ListenTogetherSettings(
                         },
                         onClick = { showServerUrlDialog = true },
                     ),
-                    IntegrationCardItem(
-                        icon = painterResource(R.drawable.person),
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.settings_account),
                         title = { Text(stringResource(R.string.listen_together_username)) },
                         description = {
                             Text(username.ifEmpty { viewModel.resolveDefaultDisplayName() })
@@ -323,72 +326,51 @@ fun ListenTogetherSettings(
                             }
                         },
                     ),
-                    IntegrationCardItem(
-                        icon = painterResource(R.drawable.home_outlined),
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.settings_home),
                         title = { Text(stringResource(R.string.listen_together_show_on_home)) },
                         description = { Text(stringResource(R.string.listen_together_show_on_home_desc)) },
                         trailingContent = {
-                            Switch(
+                            SettingsSwitch(
                                 checked = showOnHome,
                                 onCheckedChange = { showOnHome = it },
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(id = if (showOnHome) R.drawable.check else R.drawable.close),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                                    )
-                                },
                             )
                         },
                         onClick = { showOnHome = !showOnHome },
                     ),
-                    IntegrationCardItem(
-                        icon = painterResource(R.drawable.done),
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.settings_check),
                         title = { Text(stringResource(R.string.listen_together_auto_approval)) },
                         description = { Text(stringResource(R.string.listen_together_auto_approval_desc)) },
                         trailingContent = {
-                            Switch(
+                            SettingsSwitch(
                                 checked = autoApproval,
                                 onCheckedChange = { autoApproval = it },
                                 enabled = !inActiveRoom || roomState.isHost,
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(id = if (autoApproval) R.drawable.check else R.drawable.close),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                                    )
-                                },
                             )
                         },
                         onClick = { if (!inActiveRoom || roomState.isHost) autoApproval = !autoApproval },
                     ),
-                    IntegrationCardItem(
-                        icon = painterResource(R.drawable.automation_slow_connecttion),
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.settings_refresh),
                         title = { Text(stringResource(R.string.listen_together_smart_resync)) },
                         description = { Text(stringResource(R.string.listen_together_smart_resync_desc)) },
                         trailingContent = {
-                            Switch(
+                            SettingsSwitch(
                                 checked = smartResync,
                                 onCheckedChange = { smartResync = it },
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(id = if (smartResync) R.drawable.check else R.drawable.close),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                                    )
-                                },
                             )
                         },
                         onClick = { smartResync = !smartResync },
                     ),
-                    IntegrationCardItem(
-                        icon = painterResource(R.drawable.bug_report),
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.settings_log),
                         title = { Text(stringResource(R.string.listen_together_view_logs)) },
                         description = { Text(stringResource(R.string.listen_together_view_logs_desc)) },
                         onClick = { showLogsDialog = true },
                     ),
-                    IntegrationCardItem(
-                        icon = painterResource(R.drawable.bug_report),
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.settings_log),
                         title = { Text(stringResource(R.string.report_problem)) },
                         description = { Text(stringResource(R.string.report_problem_desc)) },
                         onClick = { showReport = true },
@@ -402,7 +384,7 @@ fun ListenTogetherSettings(
     }
 
     TopAppBar(
-        title = { BetaTitle(stringResource(R.string.listen_together)) },
+        title = { SettingsBarTitle(stringResource(R.string.listen_together)) { scrollState.value > 120 } },
         navigationIcon = {
             IconButton(
                 onClick = navController::navigateUp,

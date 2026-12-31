@@ -2,12 +2,14 @@
 
 package hyro.music.bish4l.viewmodels
 
+import hyro.music.bish4l.ui.screens.onboarding.ArtistPickerCache
 import hyro.music.bish4l.ui.screens.onboarding.OnboardingProgress
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.music.innertube.YouTube
+import com.music.innertube.isRefusedByYouTube
 import com.music.innertube.models.AlbumItem
 import com.music.innertube.models.Artist
 import com.music.innertube.models.PlaylistItem
@@ -56,6 +58,7 @@ import hyro.music.bish4l.db.entities.Album
 import hyro.music.bish4l.db.entities.LocalItem
 import hyro.music.bish4l.db.entities.Song
 import hyro.music.bish4l.db.entities.SpeedDialItem
+import hyro.music.bish4l.db.entities.isChosenCover
 import hyro.music.bish4l.extensions.filterVideoSongs
 import hyro.music.bish4l.extensions.toEnum
 import hyro.music.bish4l.models.SimilarRecommendation
@@ -78,6 +81,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -163,6 +167,7 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
     companion object {
         private const val COLD_START_THRESHOLD = 5
+        private val searchPause = SearchPause { android.os.SystemClock.elapsedRealtime() }
     }
 
     private val homeInnerTubeSemaphore = Semaphore(3)
@@ -172,7 +177,12 @@ class HomeViewModel @Inject constructor(
         filter: YouTube.SearchFilter,
     ): SearchResult? {
         return homeInnerTubeSemaphore.withPermit {
+            if (searchPause.isOn) return@withPermit null
             var result = YouTube.search(query, filter)
+            if (result.exceptionOrNull()?.isRefusedByYouTube() == true) {
+                searchPause.start()
+                return@withPermit null
+            }
             var searchResult = result.getOrNull()
             if (result.isFailure || searchResult == null || searchResult.items.isEmpty()) {
                 delay(800)
@@ -221,6 +231,14 @@ class HomeViewModel @Inject constructor(
     val topArtists = MutableStateFlow<List<com.music.innertube.models.ArtistItem>?>(null)
     val similarRecommendations = MutableStateFlow<List<SimilarRecommendation>?>(null)
     val homePage = MutableStateFlow<HomePage?>(null)
+
+    /** [homePage] as it is drawn. */
+    val shownHomePage = combine(
+        homePage,
+        database.playlistsByNameAsc().map { lists ->
+            lists.map { it.playlist }.filter { it.browseId != null && isChosenCover(it.thumbnailUrl) }.associate { it.browseId!! to it.thumbnailUrl!! }
+        }.onStart { emit(emptyMap()) }.distinctUntilChanged(),
+    ) { page, covers -> page?.withOwnCovers(covers) }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Hyro's own rows ("For Fans of ...") of a signed-in listener. A guest's are part of [homePage]. */
     val ownSections = MutableStateFlow<List<HomePage.Section>>(emptyList())
@@ -579,8 +597,7 @@ class HomeViewModel @Inject constructor(
         coroutineScope {
             names.take(10).map { name ->
                 async(Dispatchers.IO) {
-                    val result = throttledSearch(name, YouTube.SearchFilter.FILTER_ARTIST)
-                    result?.items?.filterIsInstance<com.music.innertube.models.ArtistItem>()?.firstOrNull()
+                    homeInnerTubeSemaphore.withPermit { ArtistPickerCache.resolveSeed(name) }
                 }
             }.awaitAll().filterNotNull().forEach { artists.add(it) }
         }
@@ -710,6 +727,14 @@ class HomeViewModel @Inject constructor(
     }
 
     
+    /** YouTube still shows an artist's page when it refuses searches. */
+    private suspend fun songsFromArtistPage(name: String): List<SongItem> = homeInnerTubeSemaphore.withPermit {
+        val artist = ArtistPickerCache.resolveSeed(name) ?: return@withPermit emptyList()
+        YouTube.artist(artist.id).getOrNull()?.sections.orEmpty()
+            .map { it.items.filterIsInstance<SongItem>() }
+            .firstOrNull { it.isNotEmpty() }.orEmpty()
+    }
+
     private suspend fun loadPersonalizedSections(): List<HomePage.Section> {
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
@@ -721,9 +746,9 @@ class HomeViewModel @Inject constructor(
             val artistSections = selectedArtists.map { artistName ->
                 async(Dispatchers.IO) {
                     val result = throttledSearch(artistName, YouTube.SearchFilter.FILTER_SONG)
-                    val songs: List<SongItem> = result?.items?.filterIsInstance<SongItem>()
-                        ?.filterExplicit(hideExplicit)?.filterVideoSongs(hideVideoSongs)
-                        ?.take(10) ?: emptyList()
+                    val songs: List<SongItem> = (result?.items?.filterIsInstance<SongItem>() ?: songsFromArtistPage(artistName))
+                        .filterExplicit(hideExplicit).filterVideoSongs(hideVideoSongs)
+                        .take(10)
                     if (songs.isNotEmpty()) {
                         HomePage.Section(
                             title = "For Fans of $artistName",
@@ -1168,7 +1193,7 @@ class HomeViewModel @Inject constructor(
 
                         if (audioMatch != null) {
                             heroResolutionCache[cacheKey] = audioMatch
-                        } else {
+                        } else if (searchResult != null) {
                             heroNegativeCache.add(cacheKey)
                         }
                         audioMatch ?: if (isValidHeroSong(item)) item else null
@@ -1189,11 +1214,23 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** For the big card when nothing else on the page is a song, as for a guest whose searches were refused. */
+    private suspend fun computeHeroSongsFromPlaylist() {
+        val playlist = homePage.value?.sections.orEmpty().flatMap { it.items }.filterIsInstance<PlaylistItem>().firstOrNull() ?: return
+        val songs = throttledPlaylist(playlist.id)?.songs.orEmpty()
+            .filterExplicit(context.dataStore.get(HideExplicitKey, false))
+            .filter { isValidHeroSong(it) }
+            .distinctBy { it.id }
+            .take(8)
+        if (songs.isNotEmpty()) heroSongs.value = songs
+    }
+
     private suspend fun load() {
         isLoading.value = true
         try {
             val effectivePersonalized = loadFirstPage()
             computeHeroSongs()
+            if (heroSongs.value.isEmpty()) computeHeroSongsFromPlaylist()
             loadRemainingSections(effectivePersonalized)
             if (heroSongs.value.isEmpty()) computeHeroSongs()
         } finally {
@@ -1774,10 +1811,17 @@ class HomeViewModel @Inject constructor(
 
     private var refreshJob: Job? = null
 
+    /** Home loads once the welcome steps are past the artists, and what it started with is no change. */
+    @Volatile
+    private var loadStarted = false
+    @Volatile
+    private var loadedWith: HomeInputs? = null
+
     fun refresh() = startRefresh(pulled = false)
 
     /** Not skipped when a refresh is running: that one may have read the old settings. */
     private suspend fun refreshForChange() {
+        if (!loadStarted) return // It reads the settings when it starts.
         isRefreshing.first { !it }
         pullToRefresh()
     }
@@ -1825,6 +1869,7 @@ class HomeViewModel @Inject constructor(
                 topListJob?.join()
                 pickSuggestedForYou(effectivePersonalized)
                 computeHeroSongs()
+                if (heroSongs.value.isEmpty()) computeHeroSongsFromPlaylist()
             } catch (e: Exception) {
                 ensureActive()
                 reportException(e)
@@ -1918,6 +1963,10 @@ class HomeViewModel @Inject constructor(
                 // Without it YouTube would answer with a guest's page.
                 ?.let { cookie -> runCatching { YouTube.cookie = cookie } }
 
+            // Someone who already listened here gets past the welcome steps through this, so it can't wait for them.
+            getEffectivePersonalization()
+            loadedWith = context.dataStore.data.first { it.isReadyForHome() }.homeInputs()
+            loadStarted = true
             load()
         }
 
@@ -1939,7 +1988,8 @@ class HomeViewModel @Inject constructor(
                     if (before != null && before.sameAccount(inputs)) {
                         // App passes a new country or language on to YouTube by itself; let it go first.
                         delay(500)
-                        refreshForChange()
+                        if (inputs != loadedWith) refreshForChange()
+                        loadedWith = null
                         return@collect
                     }
 

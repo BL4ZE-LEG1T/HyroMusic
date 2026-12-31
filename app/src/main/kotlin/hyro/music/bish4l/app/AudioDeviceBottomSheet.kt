@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-
 package hyro.music.bish4l.app
 
 import android.Manifest
@@ -17,126 +15,96 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.runtime.key
-import hyro.music.bish4l.app.shapes.RoundedStarShape
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.progressSemantics
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Battery1Bar
-import androidx.compose.material.icons.filled.Battery2Bar
-import androidx.compose.material.icons.filled.Battery4Bar
-import androidx.compose.material.icons.filled.Battery6Bar
-import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Cast
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Usb
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material.icons.outlined.Error
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import hyro.music.bish4l.R
 import hyro.music.bish4l.LocalPlayerConnection
+import hyro.music.bish4l.R
 import hyro.music.bish4l.constants.AudioQuality
 import hyro.music.bish4l.constants.AudioQualityKey
+import hyro.music.bish4l.ui.component.AppleVolumeSlider
+import hyro.music.bish4l.ui.component.FrostedGlass
+import hyro.music.bish4l.ui.component.LocalHazeState
+import dev.chrisbanes.haze.HazeState
+import hyro.music.bish4l.ui.component.ReadySheet
+import hyro.music.bish4l.ui.component.ReadySheetState
+import hyro.music.bish4l.ui.component.frosted
+import hyro.music.bish4l.ui.theme.OnDarkGlass
 import hyro.music.bish4l.utils.rememberEnumPreference
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import timber.log.Timber
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withContext
 
 data class AudioDevice(
     val name: String,
@@ -157,14 +125,16 @@ enum class AudioDeviceType {
     CHROMECAST,
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+/** Where the music plays, how loud and how good. Ready to open soon after [prepare] turns true. */
 @Composable
-fun AudioDeviceBottomSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun AudioDeviceBottomSheet(sheet: ReadySheetState, prepare: Boolean) {
+    ReadySheet(sheet, prepare) { SoundSheetContent(sheet) }
+}
+
+@Composable
+private fun BoxScope.SoundSheetContent(sheet: ReadySheetState) {
     val context = LocalContext.current
     var audioDevices by remember { mutableStateOf<List<AudioDevice>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    val bottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
 
     val playerConnection = LocalPlayerConnection.current
@@ -179,7 +149,8 @@ fun AudioDeviceBottomSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier)
     val castVolume by castHandler?.castVolume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
 
     // For Cast: use 0-100 range. For local: use system max.
-    val effectiveMaxVolume = if (isCasting) 100 else audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+    val phoneMaxVolume = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
+    val effectiveMaxVolume = if (isCasting) 100 else phoneMaxVolume
 
     var currentVolume by remember {
         mutableFloatStateOf(
@@ -207,35 +178,50 @@ fun AudioDeviceBottomSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier)
         }
     }
 
-    var showDevicePopup by remember { mutableStateOf(false) }
-
-    val bluetoothLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            loadDevices(context, service?.preferredDeviceId, onSuccess = { devices ->
-                audioDevices = devices
-                isLoading = false
-            }, onError = { error ->
-                errorMessage = error
-                isLoading = false
-            })
-        } else {
-            errorMessage = context.getString(R.string.bluetooth_permission_required)
-            isLoading = false
+    // Asking the phone for its devices takes a while. Done elsewhere, the sheet opens smoothly; several wishes at once are one.
+    val refreshes = remember { Channel<Unit>(Channel.CONFLATED) }
+    LaunchedEffect(Unit) {
+        for (wish in refreshes) {
+            var found: List<AudioDevice>? = null
+            withContext(Dispatchers.IO) { loadDevices(context, service?.preferredDeviceId) { found = it } }
+            found?.let { if (it != audioDevices) audioDevices = it }
         }
     }
 
     fun refreshDevices() {
-        loadDevices(context, service?.preferredDeviceId, onSuccess = { devices ->
-            audioDevices = devices
-        }, onError = {})
+        refreshes.trySend(Unit)
+    }
+
+    val bluetoothLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        // Without the permission the list still works, only the battery level is missing.
+        refreshDevices()
     }
 
     // Keep a stable reference for BroadcastReceiver inside DisposableEffect
     val isCastingUpdated by rememberUpdatedState(isCasting)
 
-    DisposableEffect(Unit) {
+    // Known before the first opening: a list that comes in on the way up changes the height of the sheet.
+    LaunchedEffect(Unit) { refreshDevices() }
+
+    val scroll = rememberScrollState()
+    // It has waited unseen since it was built.
+    LaunchedEffect(sheet) {
+        snapshotFlow { sheet.isOpen }.collect { open ->
+            if (!open) return@collect
+            scroll.scrollTo(0)
+            if (!isCasting) currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()
+        }
+    }
+
+    // Listens only while it is there. That begins and ends when it does not move, or the movement would stutter.
+    var listens by remember { mutableStateOf(false) }
+    LaunchedEffect(sheet) {
+        snapshotFlow { if (sheet.isSettled) true else if (!sheet.isShown) false else null }.collect { if (it != null) listens = it }
+    }
+    DisposableEffect(listens) {
+        if (!listens) return@DisposableEffect onDispose { }
         val volumeChangeReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action == "android.media.VOLUME_CHANGED_ACTION") {
@@ -271,18 +257,11 @@ fun AudioDeviceBottomSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier)
             )
         }
 
-        if (checkBluetoothPermission(context)) {
-            loadDevices(context, service?.preferredDeviceId, onSuccess = { devices ->
-                audioDevices = devices
-                isLoading = false
-            }, onError = { error ->
-                errorMessage = error
-                isLoading = false
-            })
-        } else {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                bluetoothLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
-            }
+        // What changed on its way up
+        if (!isCasting && !isUserDragging) currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()
+        refreshDevices()
+        if (!checkBluetoothPermission(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            bluetoothLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
         }
 
         val handler = Handler(Looper.getMainLooper())
@@ -340,654 +319,238 @@ fun AudioDeviceBottomSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier)
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = bottomSheetState,
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp)
-                .animateContentSize()
-        ) {
-            when {
-                isLoading -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(48.dp),
-                            strokeWidth = 3.dp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
+    fun setVolume(fraction: Float) {
+        val volume = fraction * maxVolume
+        val stepChanged = volume.roundToInt() != currentVolume.roundToInt()
+        currentVolume = volume
+        if (isCasting) {
+            // Not more often than the device can take; the last value is sent when the finger lifts.
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastCastVolumeSend > 200L) {
+                castHandler?.setVolume(fraction)
+                lastCastVolumeSend = now
+            }
+        } else if (stepChanged) {
+            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, volume.roundToInt(), 0)
+        }
+    }
 
-                errorMessage != null -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Error,
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = errorMessage!!,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(
-                            onClick = {
-                                errorMessage = null
-                                isLoading = true
+    val hazeState = LocalHazeState.current
+    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    Box(Modifier.fillMaxWidth().clip(shape)) {
+        GlassWhileShown(sheet, hazeState)
+        OnDarkGlass {
+            CompositionLocalProvider(LocalContentColor provides Color.White) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(scroll)
+                        .navigationBarsPadding()
+                        .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .size(width = 36.dp, height = 4.dp)
+                            .background(Color.White.copy(alpha = 0.35f), CircleShape),
+                    )
+
+                    SectionTitle(stringResource(R.string.sound_play_on))
+                    val local = audioDevices.ifEmpty {
+                        listOf(AudioDevice("", AudioDeviceType.PHONE_SPEAKER, isConnected = true, isActive = true))
+                    }
+                    DeviceList(
+                        devices = if (isCasting) {
+                            val cast = AudioDevice(
+                                name = castDeviceName ?: stringResource(R.string.sound_cast_device),
+                                type = AudioDeviceType.CHROMECAST,
+                                isConnected = true,
+                                isActive = true,
+                            )
+                            listOf(cast) + local.map { it.copy(isActive = false) }
+                        } else {
+                            local
+                        },
+                        onPick = {
+                            if (it.type != AudioDeviceType.CHROMECAST) {
+                                service?.setPreferredAudioDevice(it.deviceId)
                                 refreshDevices()
                             }
-                        ) {
-                            Text(text = stringResource(R.string.retry))
-                        }
-                    }
-                }
+                        },
+                    )
 
-                else -> {
-                    // Add Cast device as active when casting, keep all local devices
-                    val effectiveDevices = if (isCasting) {
-                        val castDevice = AudioDevice(
-                            name = castDeviceName ?: stringResource(R.string.volume),
-                            type = AudioDeviceType.CHROMECAST,
-                            isConnected = true,
-                            isActive = true
-                        )
-                        listOf(castDevice) + audioDevices.map { it.copy(isActive = false) }
-                    } else {
-                        audioDevices
-                    }
-                    val activeDevice = effectiveDevices.firstOrNull { it.isActive }
-                    val hasBluetooth = effectiveDevices.any { it.type == AudioDeviceType.BLUETOOTH }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        activeDevice?.let { device ->
-                            
-                            Surface(
-                                shape = MaterialTheme.shapes.large,
-                                color = androidx.compose.ui.graphics.Color.Transparent,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .animateContentSize(
-                                            animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing)
-                                        ),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    AudioDeviceRow(
-                                        device = device,
-                                        currentVolume = currentVolume,
-                                        maxVolume = maxVolume,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    
-                                    androidx.compose.animation.AnimatedVisibility(
-                                        visible = hasBluetooth,
-                                        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandHorizontally(),
-                                        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkHorizontally()
-                                    ) {
-                                        val chevronRotation by animateFloatAsState(
-                                            targetValue = if (showDevicePopup) 180f else 0f,
-                                            animationSpec = tween(durationMillis = 300),
-                                            label = "chevron"
-                                        )
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(start = 12.dp)
-                                        ) {
-                                            val isActive = device.isActive
-                                            Surface(
-                                                onClick = { showDevicePopup = !showDevicePopup },
-                                                shape = CircleShape,
-                                                color = if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                                tonalElevation = 2.dp,
-                                                modifier = Modifier.size(72.dp)
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(
-                                                        imageVector = Icons.Filled.ExpandMore,
-                                                        contentDescription = null,
-                                                        modifier = Modifier
-                                                            .size(28.dp)
-                                                            .graphicsLayer { rotationZ = chevronRotation },
-                                                        tint = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = hasBluetooth && showDevicePopup,
-                            enter = androidx.compose.animation.expandVertically(
-                                animationSpec = tween(300, easing = FastOutSlowInEasing)
-                            ) + androidx.compose.animation.fadeIn(tween(200)),
-                            exit = androidx.compose.animation.shrinkVertically(
-                                animationSpec = tween(250, easing = FastOutSlowInEasing)
-                            ) + androidx.compose.animation.fadeOut(tween(150))
-                        ) {
-                            Surface(
-                                shape = MaterialTheme.shapes.extraLarge,
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {                                 Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.audio_devices),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
-                                    )
-
-                                    effectiveDevices.forEachIndexed { index, dev ->
-                                        key(dev.name + dev.type) {
-                                            val isSelected = dev.isActive
-                                            val deviceIcon = when (dev.type) {
-                                                AudioDeviceType.BLUETOOTH -> Icons.Filled.Bluetooth
-                                                AudioDeviceType.WIRED_HEADPHONES -> Icons.Filled.Headphones
-                                                AudioDeviceType.USB_HEADSET -> Icons.Filled.Usb
-                                                AudioDeviceType.HDMI -> Icons.Filled.Tv
-                                                AudioDeviceType.EXTERNAL_SPEAKER -> Icons.Filled.Speaker
-                                                AudioDeviceType.PHONE_SPEAKER -> Icons.Filled.PhoneAndroid
-                                                AudioDeviceType.CHROMECAST -> Icons.Filled.Cast
-                                            }
-                                            
-                                            val itemShape = remember(index, effectiveDevices.size) {
-                                                when {
-                                                    effectiveDevices.size == 1 -> RoundedCornerShape(24.dp)
-                                                    index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-                                                    index == effectiveDevices.lastIndex -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
-                                                    else -> RoundedCornerShape(4.dp)
-                                                }
-                                            }
-
-                                            Surface(
-                                                onClick = {
-                                                    if (dev.type != AudioDeviceType.CHROMECAST) {
-                                                        service?.setPreferredAudioDevice(dev.deviceId)
-                                                        refreshDevices()
-                                                    }
-                                                    showDevicePopup = false
-                                                },
-                                                shape = itemShape,
-                                                color = if (isSelected)
-                                                    MaterialTheme.colorScheme.secondaryContainer
-                                                else
-                                                    MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                modifier = Modifier.fillMaxWidth()
-                                                    .padding(vertical = 1.dp)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                                                        .fillMaxWidth(),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = deviceIcon,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(20.dp),
-                                                        tint = if (isSelected)
-                                                            MaterialTheme.colorScheme.onSecondaryContainer
-                                                        else
-                                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                    Text(
-                                                        text = if (dev.type == AudioDeviceType.PHONE_SPEAKER)
-                                                            stringResource(R.string.this_phone) else dev.name,
-                                                        style = MaterialTheme.typography.bodyLarge,
-                                                        color = if (isSelected)
-                                                            MaterialTheme.colorScheme.onSecondaryContainer
-                                                        else
-                                                            MaterialTheme.colorScheme.onSurface,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.weight(1f)
-                                                    )
-                                                    if (isSelected) {
-                                                        Icon(
-                                                            imageVector = Icons.Filled.VolumeUp,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(16.dp),
-                                                            tint = MaterialTheme.colorScheme.secondary
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    VolumeControlRow(
-                        label = if (isCasting) (castDeviceName ?: stringResource(R.string.volume)) else stringResource(R.string.volume),
-                        icon = Icons.Filled.MusicNote,
-                        volume = currentVolume,
-                        maxVolume = maxVolume,
-                        onVolumeChange = { newVolume ->
-                            currentVolume = newVolume
+                    SectionTitle(stringResource(R.string.volume))
+                    AppleVolumeSlider(
+                        value = if (maxVolume > 0) currentVolume / maxVolume else 0f,
+                        label = stringResource(R.string.volume),
+                        onChange = ::setVolume,
+                        onHold = { isUserDragging = true },
+                        onRelease = {
+                            isUserDragging = false
                             if (isCasting) {
-                                if (isUserDragging) {
-                                    // Throttle Cast volume RPCs to avoid flooding the device
-                                    // during slider drag. Final value is sent on onDragEnd.
-                                    val now = SystemClock.elapsedRealtime()
-                                    if (now - lastCastVolumeSend > 200L) {
-                                        castHandler?.setVolume(newVolume / 100f)
-                                        lastCastVolumeSend = now
-                                    }
-                                } else {
-                                    // Tap update — send immediately
-                                    castHandler?.setVolume(newVolume / 100f)
-                                }
+                                castHandler?.setVolume(currentVolume / maxVolume)
+                                lastCastVolumeSend = SystemClock.elapsedRealtime()
                             } else {
-                                audioManager.setStreamVolume(
-                                    AudioManager.STREAM_MUSIC,
-                                    newVolume.toInt(),
-                                    0
-                                )
+                                // The phone has steps, and it can refuse a volume that is too loud.
+                                currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()
                             }
                         },
-                        onDragStart = { isUserDragging = true },
-                        onDragEnd = {
-                            isUserDragging = false
-                            // Always send the final volume on drag end
-                            if (isCasting) {
-                                castHandler?.setVolume(currentVolume / 100f)
-                                lastCastVolumeSend = SystemClock.elapsedRealtime()
-                            }
-                        }
                     )
 
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    AudioQualitySelector(context)
-
-                    Spacer(modifier = Modifier.height(24.dp))
-                    
-                    DownloadQualitySelector()
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (activeDevice?.type == AudioDeviceType.BLUETOOTH && activeDevice.batteryLevel != null) {
-                            val density = LocalDensity.current
-                            val strokeWidthPx = with(density) { 4.dp.toPx() }
-                            val wavyStroke = remember(strokeWidthPx) {
-                                Stroke(width = strokeWidthPx, cap = StrokeCap.Round)
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .padding(start = 8.dp)
-                                    .size(56.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularWavyProgressIndicator(
-                                    progress = { activeDevice.batteryLevel.toFloat() / 100f },
-                                    modifier = Modifier.fillMaxSize(),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.primaryContainer,
-                                    stroke = wavyStroke,
-                                    trackStroke = wavyStroke,
-                                    gapSize = 3.dp
-                                )
-                                Text(
-                                    text = "${activeDevice.batteryLevel}%",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        } else {
-                            Spacer(modifier = Modifier.width(1.dp))
-                        }
-
-                        Button(
-                            onClick = onDismiss,
-                            shape = RoundedCornerShape(24.dp)
-                        ) {
-                            Text(stringResource(R.string.done))
-                        }
-                    }
+                    SectionTitle(stringResource(R.string.audio_quality_title))
+                    MusicQualityRow()
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** On its own, so that nothing else is built when the sheet opens. The page behind is only captured while this is there. */
 @Composable
-fun VolumeControlRow(
-    label: String,
-    icon: ImageVector,
-    volume: Float,
-    maxVolume: Int,
-    onVolumeChange: (Float) -> Unit,
-    onDragStart: () -> Unit = {},
-    onDragEnd: () -> Unit = {},
-    modifier: Modifier = Modifier,
-) {
-    val coroutineScope = rememberCoroutineScope()
-    val sliderState = rememberSliderState(
-        valueRange = 0f..maxVolume.toFloat(),
+private fun BoxScope.GlassWhileShown(sheet: ReadySheetState, hazeState: HazeState) {
+    if (sheet.isShown || sheet.isWarmingUp) with(FrostedGlass) { Background(hazeState) }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = FrostedGlass.SecondaryTextColor,
+        modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp).semantics { heading() },
     )
+}
 
-    val snapAnimationSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    var currentValue by rememberSaveable { mutableFloatStateOf(volume) }
-    var animateJob: Job? by remember { mutableStateOf(null) }
-
-    LaunchedEffect(volume) {
-        if (!sliderState.isDragging) {
-            currentValue = volume
-            sliderState.value = volume
-        }
-    }
-
-    sliderState.onValueChange = { newValue ->
-        currentValue = newValue
-        if (sliderState.isDragging) {
-            onDragStart()
-            animateJob?.cancel()
-            sliderState.value = newValue
-            onVolumeChange(newValue)
-        }
-    }
-
-    sliderState.onValueChangeFinished = {
-        animateJob = coroutineScope.launch {
-            animate(
-                initialValue = sliderState.value,
-                targetValue = currentValue,
-                animationSpec = snapAnimationSpec
-            ) { value, _ ->
-                sliderState.value = value
-            }
-        }
-        onDragEnd()
-    }
-
-    val interactionSource = remember { MutableInteractionSource() }
-
-    
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(72.dp),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 1.dp
-    ) {
-        Box(contentAlignment = Alignment.CenterStart) {
-            
-            val animatedVolumeFraction by animateFloatAsState(
-                targetValue = currentValue / maxVolume.toFloat(),
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                ),
-                label = "VolumeFillAnimation"
-            )
-
-            
-            val widthState = remember { mutableFloatStateOf(0f) }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .onSizeChanged { widthState.floatValue = it.width.toFloat() }
-                    .pointerInput(maxVolume) {
-                        detectTapGestures { offset ->
-                            val percent = (offset.x / widthState.floatValue).coerceIn(0f, 1f)
-                            val newValue = percent * maxVolume
-                            currentValue = newValue
-                            onVolumeChange(newValue)
-                        }
-                    }
-                    .pointerInput(maxVolume) {
-                        detectDragGestures(
-                            onDragStart = { onDragStart() },
-                            onDragEnd = { onDragEnd() },
-                            onDragCancel = { onDragEnd() }
-                        ) { change, _ ->
-                            change.consume()
-                            val percent = (change.position.x / widthState.floatValue).coerceIn(0f, 1f)
-                            val newValue = percent * maxVolume
-                            currentValue = newValue
-                            onVolumeChange(newValue)
-                        }
-                    }
-            ) {
-                
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(animatedVolumeFraction)
-                        .background(MaterialTheme.colorScheme.primaryContainer)
-                )
-            }
-
-            
+@Composable
+private fun DeviceList(devices: List<AudioDevice>, onPick: (AudioDevice) -> Unit) {
+    Column(Modifier.fillMaxWidth().frosted(RoundedCornerShape(20.dp)).selectableGroup()) {
+        devices.forEachIndexed { index, device ->
+            if (index > 0) HorizontalDivider(thickness = 1.dp, color = Color.White.copy(alpha = 0.08f))
             Row(
-                modifier = Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectable(selected = device.isActive, role = Role.RadioButton) { onPick(device) }
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically, 
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.padding(start = 24.dp)
-                ) {
-                    Icon(
-                        imageVector = if (currentValue > 0) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
-                        contentDescription = null,
-                        tint = if (currentValue / maxVolume > 0.2f) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(24.dp)
-                    )
+                Icon(
+                    imageVector = when (device.type) {
+                        AudioDeviceType.BLUETOOTH, AudioDeviceType.WIRED_HEADPHONES -> Icons.Filled.Headphones
+                        AudioDeviceType.USB_HEADSET -> Icons.Filled.Usb
+                        AudioDeviceType.HDMI -> Icons.Filled.Tv
+                        AudioDeviceType.EXTERNAL_SPEAKER -> Icons.Filled.Speaker
+                        AudioDeviceType.PHONE_SPEAKER -> Icons.Filled.PhoneAndroid
+                        AudioDeviceType.CHROMECAST -> Icons.Filled.Cast
+                    },
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                )
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = label,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (currentValue / maxVolume > 0.4f) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold
+                        text = if (device.type == AudioDeviceType.PHONE_SPEAKER) stringResource(R.string.this_phone) else device.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                }
-                
-                
-                Box(
-                    modifier = Modifier
-                        .padding(end = 16.dp)
-                        .size(6.dp)
-                        .background(
-                            color = if (currentValue / maxVolume > 0.95f) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            shape = CircleShape
+                    if (device.batteryLevel != null) {
+                        Text(
+                            text = stringResource(R.string.sound_battery, device.batteryLevel),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = FrostedGlass.SecondaryTextColor,
                         )
+                    }
+                }
+                if (device.isActive) {
+                    Icon(painterResource(R.drawable.check), contentDescription = null, modifier = Modifier.size(22.dp))
+                }
+            }
+        }
+    }
+}
+
+/** The four qualities in one row, with a line that says what the chosen one does. */
+@Composable
+private fun MusicQualityRow() {
+    val (saved, save) = rememberEnumPreference(key = AudioQualityKey, defaultValue = AudioQuality.AUTO)
+    // The pill starts at the tap, not only when the choice is stored.
+    var tapped by remember { mutableStateOf<AudioQuality?>(null) }
+    val chosen = (tapped ?: saved).let { if (it == AudioQuality.OPUS) AudioQuality.HIGH else it }
+    val choices = listOf(AudioQuality.AUTO, AudioQuality.HIGH, AudioQuality.NORMAL, AudioQuality.LOW)
+    val pill = animateFloatAsState(
+        targetValue = choices.indexOf(chosen).toFloat(),
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
+        label = "quality pill",
+    )
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .frosted(CircleShape)
+            .padding(3.dp)
+            .drawBehind {
+                val wide = size.width / choices.size
+                val at = pill.value.coerceIn(0f, choices.lastIndex.toFloat())
+                val left = if (layoutDirection == LayoutDirection.Rtl) size.width - (at + 1) * wide else at * wide
+                drawRoundRect(Color.White, Offset(left, 0f), Size(wide, size.height), CornerRadius(size.height / 2))
+            }
+            .selectableGroup(),
+    ) {
+        choices.forEachIndexed { index, quality ->
+            val on = quality == chosen
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .selectable(selected = on, interactionSource = null, indication = null, role = Role.RadioButton) {
+                        tapped = quality
+                        save(quality)
+                    }
+                    .padding(horizontal = 6.dp),
+            ) {
+                BasicText(
+                    text = stringResource(
+                        when (quality) {
+                            AudioQuality.HIGH, AudioQuality.OPUS -> R.string.audio_quality_high
+                            AudioQuality.NORMAL -> R.string.audio_quality_normal
+                            AudioQuality.LOW -> R.string.audio_quality_low
+                            AudioQuality.AUTO -> R.string.audio_quality_auto
+                        },
+                    ),
+                    // Turns black exactly where the pill passes, so it is readable on the way too.
+                    color = { lerp(Color.White, Color.Black, (1f - abs(pill.value - index)).coerceIn(0f, 1f)) },
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun AudioQualitySelector(context: Context) {
-    val (audioQuality, onAudioQualityChange) = rememberEnumPreference(
-        key = AudioQualityKey,
-        defaultValue = AudioQuality.AUTO
+    Text(
+        text = stringResource(
+            when (chosen) {
+                AudioQuality.HIGH, AudioQuality.OPUS -> R.string.sound_quality_high
+                AudioQuality.NORMAL -> R.string.sound_quality_normal
+                AudioQuality.LOW -> R.string.sound_quality_low
+                AudioQuality.AUTO -> R.string.sound_quality_auto
+            },
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = FrostedGlass.SecondaryTextColor,
+        modifier = Modifier.padding(start = 4.dp, top = 10.dp),
     )
-
-    Column(
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(
-            text = stringResource(R.string.audio_quality_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .padding(bottom = 12.dp)
-                .fillMaxWidth()
-        )
-
-        val options = listOf(
-            stringResource(R.string.audio_quality_auto),
-            stringResource(R.string.audio_quality_high),
-            stringResource(R.string.audio_quality_normal),
-            stringResource(R.string.audio_quality_low_saver)
-        )
-        val selectedIndex = when (audioQuality) {
-            AudioQuality.AUTO -> 0
-            AudioQuality.HIGH -> 1
-            AudioQuality.NORMAL -> 2
-            AudioQuality.LOW -> 3
-            AudioQuality.OPUS -> 1
-        }
-
-        androidx.compose.foundation.layout.FlowRow(
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .padding(vertical = 8.dp)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            options.forEachIndexed { index, label ->
-                ToggleButton(
-                    checked = selectedIndex == index,
-                    onCheckedChange = {
-                        val newQuality = when (index) {
-                            0 -> AudioQuality.AUTO
-                            1 -> AudioQuality.HIGH
-                            2 -> AudioQuality.NORMAL
-                            3 -> AudioQuality.LOW
-                            else -> AudioQuality.AUTO
-                        }
-                        onAudioQualityChange(newQuality)
-                        applyAudioQuality(context, newQuality)
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .semantics { role = Role.RadioButton }
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun DownloadQualitySelector() {
-    val context = LocalContext.current
-    val (downloadQuality, onDownloadQualityChange) = rememberEnumPreference(
-        key = hyro.music.bish4l.constants.DownloadQualityKey,
-        defaultValue = hyro.music.bish4l.constants.DownloadQuality.YOUTUBE
-    )
-
-    Column(
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(
-            text = stringResource(R.string.download_quality_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .padding(bottom = 12.dp)
-                .fillMaxWidth()
-        )
-
-        val options = listOf(
-            "Opus"
-        )
-        val selectedIndex = when (downloadQuality) {
-            hyro.music.bish4l.constants.DownloadQuality.YOUTUBE -> 0
-            else -> 0
-        }
-
-        androidx.compose.foundation.layout.FlowRow(
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .padding(vertical = 8.dp)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            options.forEachIndexed { index, label ->
-                ToggleButton(
-                    checked = selectedIndex == index,
-                    onCheckedChange = {
-                        val newQuality = when (index) {
-                            0 -> hyro.music.bish4l.constants.DownloadQuality.YOUTUBE
-                            else -> hyro.music.bish4l.constants.DownloadQuality.YOUTUBE
-                        }
-                        onDownloadQualityChange(newQuality)
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .semantics { role = Role.RadioButton }
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-        }
-    }
-}
-
-
-
-fun applyAudioQuality(context: Context, quality: AudioQuality) {
-    
 }
 
 private fun loadDevices(
     context: Context,
     preferredDeviceId: Int?,
     onSuccess: (List<AudioDevice>) -> Unit,
-    onError: (String) -> Unit
 ) {
     try {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -1104,10 +667,10 @@ private fun loadDevices(
 
             onSuccess(sortedDevices.distinctBy { it.name })
         } else {
-            loadDevicesLegacy(context, onSuccess, onError)
+            loadDevicesLegacy(context, onSuccess)
         }
     } catch (e: Exception) {
-        onError("Failed to load devices: ${e.message}")
+        Timber.w(e, "Could not list the audio devices")
     }
 }
 
@@ -1137,7 +700,7 @@ private fun determineActiveDevice(
     } else null
 
 @Suppress("DEPRECATION")
-private fun loadDevicesLegacy(context: Context, onSuccess: (List<AudioDevice>) -> Unit, onError: (String) -> Unit) {
+private fun loadDevicesLegacy(context: Context, onSuccess: (List<AudioDevice>) -> Unit) {
     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     val devices = mutableListOf<AudioDevice>()
 
@@ -1162,189 +725,3 @@ private fun checkBluetoothPermission(context: Context): Boolean = if (Build.VERS
         Manifest.permission.BLUETOOTH_CONNECT
     ) == PackageManager.PERMISSION_GRANTED
 } else true
-
-@Composable
-private fun AudioDeviceRow(
-    device: AudioDevice,
-    currentVolume: Float,
-    maxVolume: Int,
-    modifier: Modifier = Modifier
-) {
-    val isActiveDevice = device.isActive
-    
-    val containerColor = if (isActiveDevice) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-    val onContainer = if (isActiveDevice) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-
-    val scallopShape = RoundedStarShape(sides = 8, curve = 0.10, rotation = 0f)
-
-    val backgroundScale by animateFloatAsState(
-        targetValue = if (isActiveDevice) 1.10f else 1f,
-        animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
-        label = "activeDeviceScale"
-    )
-
-    val deviceIcon = when (device.type) {
-        AudioDeviceType.BLUETOOTH -> Icons.Filled.Bluetooth
-        AudioDeviceType.WIRED_HEADPHONES -> Icons.Filled.Headphones
-        AudioDeviceType.USB_HEADSET -> Icons.Filled.Usb
-        AudioDeviceType.HDMI -> Icons.Filled.Tv
-        AudioDeviceType.EXTERNAL_SPEAKER -> Icons.Filled.Speaker
-        AudioDeviceType.CHROMECAST -> Icons.Filled.Cast
-        else -> Icons.Filled.Speaker
-    }
-
-    Surface(
-        modifier = modifier
-            .clip(CircleShape),
-        color = containerColor,
-        tonalElevation = 2.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .padding(start = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .graphicsLayer(
-                            scaleX = backgroundScale,
-                            scaleY = backgroundScale
-                        )
-                        .background(
-                            color = onContainer.copy(alpha = 0.12f),
-                            shape = if (isActiveDevice) scallopShape else CircleShape
-                        )
-                )
-
-                Icon(
-                    imageVector = deviceIcon,
-                    contentDescription = null,
-                    tint = onContainer,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = device.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = onContainer,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                val statusText = if (isActiveDevice) "Connected" else "Available"
-                
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(onContainer.copy(alpha = 0.08f))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = statusText,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.labelMedium,
-                        overflow = TextOverflow.Ellipsis,
-                        color = onContainer
-                    )
-                }
-            }
-
-            if (isActiveDevice && device.type != AudioDeviceType.PHONE_SPEAKER) {
-                val value = ((currentVolume / maxVolume) * 100).toInt()
-                
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(end = 4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.VolumeUp,
-                        contentDescription = "Volume level",
-                        tint = onContainer,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "$value%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = onContainer
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun DeviceSelector(
-    devices: List<AudioDevice>,
-    onDeviceSelect: (AudioDevice) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    androidx.compose.foundation.layout.FlowRow(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        devices.forEachIndexed { index, device ->
-            val isSelected = device.isActive
-            val deviceIcon = when (device.type) {
-                AudioDeviceType.BLUETOOTH -> Icons.Filled.Bluetooth
-                AudioDeviceType.WIRED_HEADPHONES -> Icons.Filled.Headphones
-                AudioDeviceType.USB_HEADSET -> Icons.Filled.Usb
-                AudioDeviceType.HDMI -> Icons.Filled.Tv
-                AudioDeviceType.EXTERNAL_SPEAKER -> Icons.Filled.Speaker
-                AudioDeviceType.PHONE_SPEAKER -> Icons.Filled.PhoneAndroid
-                AudioDeviceType.CHROMECAST -> Icons.Filled.Cast
-            }
-
-            ToggleButton(
-                checked = isSelected,
-                onCheckedChange = { if (!isSelected) onDeviceSelect(device) },
-                shapes = when {
-                    index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    index == devices.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { role = Role.RadioButton }
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = deviceIcon,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = if (device.type == AudioDeviceType.PHONE_SPEAKER) stringResource(R.string.this_phone) else device.name,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
-}

@@ -91,6 +91,8 @@ import hyro.music.bish4l.ui.component.NavigationTitle
 import hyro.music.bish4l.ui.component.YouTubeListItem
 import hyro.music.bish4l.ui.component.shimmer.ListItemPlaceHolder
 import hyro.music.bish4l.ui.component.shimmer.ShimmerHost
+import hyro.music.bish4l.ui.screens.LoadFailed
+import hyro.music.bish4l.ui.screens.NetworkReload
 import hyro.music.bish4l.ui.menu.YouTubeAlbumMenu
 import hyro.music.bish4l.ui.menu.YouTubeArtistMenu
 import hyro.music.bish4l.ui.menu.YouTubePlaylistMenu
@@ -176,6 +178,7 @@ fun OnlineSearchResult(
 
     val searchFilter by viewModel.filter.collectAsState()
     val searchSummary = viewModel.summaryPage
+    NetworkReload(viewModel::retry)
     val itemsPage by remember(searchFilter) {
         derivedStateOf {
             searchFilter?.value?.let {
@@ -448,7 +451,10 @@ fun OnlineSearchResult(
                     }
                 }
 
-                if (searchFilter == null && searchSummary == null || searchFilter != null && itemsPage == null) {
+                val isMissing = if (searchFilter == null) searchSummary == null else itemsPage == null
+                if (isMissing && searchFilter in viewModel.failed) {
+                    item(key = "failed") { LoadFailed(stringResource(R.string.search_failed), viewModel::retry) }
+                } else if (isMissing) {
                     item {
                         ShimmerHost {
                             repeat(8) {

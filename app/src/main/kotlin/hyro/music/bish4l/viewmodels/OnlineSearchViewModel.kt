@@ -45,9 +45,27 @@ constructor(
     var summaryPage by mutableStateOf<SearchSummaryPage?>(null)
     val viewStateMap = mutableStateMapOf<String, ItemsPage?>()
 
+    /** The filters whose results couldn't be loaded; null is all kinds together. */
+    var failed by mutableStateOf(emptySet<YouTube.SearchFilter?>())
+        private set
+    private val loading = mutableSetOf<YouTube.SearchFilter?>()
+
     init {
         viewModelScope.launch {
-            filter.collect { filter ->
+            filter.collect { load(it) }
+        }
+    }
+
+    fun retry() {
+        if (filter.value in failed) load(filter.value)
+    }
+
+    /** Each on its own, so a slow answer doesn't hold up another filter. */
+    private fun load(filter: YouTube.SearchFilter?) {
+        if (!loading.add(filter)) return
+        failed = failed - filter
+        viewModelScope.launch {
+            try {
                 if (filter == null) {
                     if (summaryPage == null) {
                         YouTube
@@ -61,6 +79,7 @@ constructor(
                                         hideExplicit,
                                     ).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts)
                             }.onFailure {
+                                failed = failed + filter
                                 reportException(it)
                             }
                     }
@@ -87,10 +106,13 @@ constructor(
                                         result.continuation,
                                     )
                             }.onFailure {
+                                failed = failed + filter
                                 reportException(it)
                             }
                     }
                 }
+            } finally {
+                loading.remove(filter)
             }
         }
     }

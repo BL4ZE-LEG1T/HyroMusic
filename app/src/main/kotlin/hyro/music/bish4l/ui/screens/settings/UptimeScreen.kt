@@ -13,13 +13,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.pageInk
+import hyro.music.bish4l.ui.component.frosted
+import hyro.music.bish4l.ui.component.SettingsDivider
+import hyro.music.bish4l.ui.component.SettingsHeading
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
 import hyro.music.bish4l.LocalPlayerAwareWindowInsets
 import androidx.compose.material3.TopAppBar
 import kotlinx.coroutines.Dispatchers
@@ -133,10 +138,11 @@ highlightKey: String? = null) {
         }
     }
 
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.service_uptime)) },
+                title = { SettingsBarTitle(stringResource(R.string.service_uptime)) { listState.firstVisibleItemIndex > 0 } },
                 navigationIcon = {
                     IconButton(onClick = navController::navigateUp) {
                         Icon(
@@ -145,65 +151,33 @@ highlightKey: String? = null) {
                         )
                     }
                 },
-                scrollBehavior = scrollBehavior
             )
         },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets.systemBars
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            state = listState,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
         ) {
-            item {
-                Text(
-                    text = stringResource(R.string.music_providers),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-            }
-            items(musicServices) { service ->
-                ServiceStatusCard(service)
-            }
-            item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = stringResource(R.string.canvas_providers),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-            }
-            items(canvasServices) { service ->
-                ServiceStatusCard(service)
-            }
-            item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = stringResource(R.string.lyrics_providers),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-            }
-            items(lyricsServices) { service ->
-                ServiceStatusCard(service)
-            }
-            item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = stringResource(R.string.other_services),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-            }
-            items(otherServices) { service ->
-                ServiceStatusCard(service)
+            item { SettingsTitle(stringResource(R.string.service_uptime)) }
+            listOf(
+                R.string.music_providers to musicServices,
+                R.string.canvas_providers to canvasServices,
+                R.string.lyrics_providers to lyricsServices,
+                R.string.other_services to otherServices,
+            ).forEach { (name, services) ->
+                item {
+                    SettingsHeading(stringResource(name), Modifier.padding(top = 16.dp))
+                    Column(Modifier.fillMaxWidth().frosted(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))) {
+                        services.forEachIndexed { index, service ->
+                            if (index > 0) SettingsDivider(underText = false)
+                            ServiceStatusCard(service)
+                        }
+                    }
+                }
             }
         }
     }
@@ -211,13 +185,7 @@ highlightKey: String? = null) {
 
 @Composable
 fun ServiceStatusCard(service: ServiceStatus) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        )
-    ) {
+    Box(Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -231,15 +199,14 @@ fun ServiceStatusCard(service: ServiceStatus) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = service.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = pageInk
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = service.displayUrl(),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        color = pageInk.copy(alpha = 0.55f),
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
@@ -278,7 +245,7 @@ fun ServiceStatusCard(service: ServiceStatus) {
                         } else {
                             Icon(
                                 painter = painterResource(
-                                    id = if (status == ServiceStatus.Status.ONLINE) R.drawable.check else R.drawable.error
+                                    id = if (status == ServiceStatus.Status.ONLINE) R.drawable.settings_check else R.drawable.error
                                 ),
                                 contentDescription = null,
                                 tint = statusColor,
@@ -289,9 +256,8 @@ fun ServiceStatusCard(service: ServiceStatus) {
 
                     Text(
                         text = statusText,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = statusColor,
-                        fontWeight = FontWeight.Bold
                     )
                 }
             }

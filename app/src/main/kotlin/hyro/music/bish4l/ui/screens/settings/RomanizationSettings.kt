@@ -9,14 +9,11 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -31,6 +28,9 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import hyro.music.bish4l.LocalPlayerAwareWindowInsets
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
+import hyro.music.bish4l.ui.component.SettingsSwitch
 import hyro.music.bish4l.constants.LyricsRomanizeAsMainKey
 import hyro.music.bish4l.constants.LyricsRomanizeBelarusianKey
 import hyro.music.bish4l.constants.LyricsRomanizeBulgarianKey
@@ -78,6 +78,7 @@ highlightKey: String? = null) {
     val (lyricsRomanizeCyrillicByLine, onLyricsRomanizeCyrillicByLineChange) = rememberPreference(LyricsRomanizeCyrillicByLineKey, defaultValue = false)
     val (showDialog, setShowDialog) = remember { mutableStateOf(false) }
 
+    val pageTitle = stringResource(R.string.lyrics_romanize_title)
     Column(
         Modifier
             .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal))
@@ -85,6 +86,7 @@ highlightKey: String? = null) {
             .padding(horizontal = 16.dp),
     ) {
         Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)))
+        SettingsTitle(pageTitle)
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -93,132 +95,78 @@ highlightKey: String? = null) {
             items = listOf(
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_romanize_as_main)),
-                    icon = painterResource(R.drawable.lyrics),
+                    icon = painterResource(R.drawable.settings_lyrics),
                     title = { Text(stringResource(R.string.lyrics_romanize_as_main)) },
                     description = { Text(stringResource(R.string.lyrics_romanize_as_main_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lyricsRomanizeAsMain,
                             onCheckedChange = onLyricsRomanizeAsMainChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRomanizeAsMain) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onLyricsRomanizeAsMainChange(!lyricsRomanizeAsMain) }
                 ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_romanize_japanese)),
-                    icon = painterResource(R.drawable.language_japanese_latin),
+                    icon = painterResource(R.drawable.settings_japanese),
                     title = { Text(stringResource(R.string.lyrics_romanize_japanese)) },
                     description = { Text(stringResource(R.string.lyrics_romanize_japanese_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lyricsRomanizeJapanese,
                             onCheckedChange = onLyricsRomanizeJapaneseChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRomanizeJapanese) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onLyricsRomanizeJapaneseChange(!lyricsRomanizeJapanese) }
                 ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_romanize_korean)),
-                    icon = painterResource(R.drawable.language_korean_latin),
+                    icon = painterResource(R.drawable.settings_korean),
                     title = { Text(stringResource(R.string.lyrics_romanize_korean)) },
                     description = { Text(stringResource(R.string.lyrics_romanize_korean_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lyricsRomanizeKorean,
                             onCheckedChange = onLyricsRomanizeKoreanChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRomanizeKorean) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onLyricsRomanizeKoreanChange(!lyricsRomanizeKorean) }
                 ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_romanize_chinese)),
-                    icon = painterResource(R.drawable.language),
+                    icon = painterResource(R.drawable.settings_chinese),
                     title = { Text(stringResource(R.string.lyrics_romanize_chinese)) },
                     description = { Text(stringResource(R.string.lyrics_romanize_chinese_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lyricsRomanizeChinese,
                             onCheckedChange = onLyricsRomanizeChineseChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRomanizeChinese) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onLyricsRomanizeChineseChange(!lyricsRomanizeChinese) }
                 ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_romanize_hindi)),
-                    icon = painterResource(R.drawable.language),
+                    icon = painterResource(R.drawable.settings_translate),
                     title = { Text(stringResource(R.string.lyrics_romanize_hindi)) },
                     description = { Text(stringResource(R.string.lyrics_romanize_hindi_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lyricsRomanizeHindi,
                             onCheckedChange = onLyricsRomanizeHindiChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRomanizeHindi) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onLyricsRomanizeHindiChange(!lyricsRomanizeHindi) }
                 ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_romanize_punjabi)),
-                    icon = painterResource(R.drawable.language),
+                    icon = painterResource(R.drawable.settings_translate),
                     title = { Text(stringResource(R.string.lyrics_romanize_punjabi)) },
                     description = { Text(stringResource(R.string.lyrics_romanize_punjabi_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lyricsRomanizePunjabi,
                             onCheckedChange = onLyricsRomanizePunjabiChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRomanizePunjabi) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onLyricsRomanizePunjabiChange(!lyricsRomanizePunjabi) }
@@ -235,165 +183,102 @@ highlightKey: String? = null) {
             items = listOf(
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_romanize_russian)),
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = painterResource(R.drawable.settings_cyrillic),
                     title = { Text(stringResource(R.string.lyrics_romanize_russian)) },
                     description = { Text(stringResource(R.string.lyrics_romanize_russian_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lyricsRomanizeRussian,
                             onCheckedChange = onLyricsRomanizeRussianChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRomanizeRussian) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onLyricsRomanizeRussianChange(!lyricsRomanizeRussian) }
                 ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_romanize_ukrainian)),
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = painterResource(R.drawable.settings_cyrillic),
                     title = { Text(stringResource(R.string.lyrics_romanize_ukrainian)) },
                     description = { Text(stringResource(R.string.lyrics_romanize_ukrainian_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lyricsRomanizeUkrainian,
                             onCheckedChange = onLyricsRomanizeUkrainianChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRomanizeUkrainian) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onLyricsRomanizeUkrainianChange(!lyricsRomanizeUkrainian) }
                 ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_romanize_serbian)),
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = painterResource(R.drawable.settings_cyrillic),
                     title = { Text(stringResource(R.string.lyrics_romanize_serbian)) },
                     description = { Text(stringResource(R.string.lyrics_romanize_serbian_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lyricsRomanizeSerbian,
                             onCheckedChange = onLyricsRomanizeSerbianChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRomanizeSerbian) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onLyricsRomanizeSerbianChange(!lyricsRomanizeSerbian) }
                 ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_romanize_bulgarian)),
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = painterResource(R.drawable.settings_cyrillic),
                     title = { Text(stringResource(R.string.lyrics_romanize_bulgarian)) },
                     description = { Text(stringResource(R.string.lyrics_romanize_bulgarian_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lyricsRomanizeBulgarian,
                             onCheckedChange = onLyricsRomanizeBulgarianChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRomanizeBulgarian) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onLyricsRomanizeBulgarianChange(!lyricsRomanizeBulgarian) }
                 ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_romanize_belarusian)),
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = painterResource(R.drawable.settings_cyrillic),
                     title = { Text(stringResource(R.string.lyrics_romanize_belarusian)) },
                     description = { Text(stringResource(R.string.lyrics_romanize_belarusian_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lyricsRomanizeBelarusian,
                             onCheckedChange = onLyricsRomanizeBelarusianChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRomanizeBelarusian) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onLyricsRomanizeBelarusianChange(!lyricsRomanizeBelarusian) }
                 ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_romanize_kyrgyz)),
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = painterResource(R.drawable.settings_cyrillic),
                     title = { Text(stringResource(R.string.lyrics_romanize_kyrgyz)) },
                     description = { Text(stringResource(R.string.lyrics_romanize_kyrgyz_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lyricsRomanizeKyrgyz,
                             onCheckedChange = onLyricsRomanizeKyrgyzChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRomanizeKyrgyz) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onLyricsRomanizeKyrgyzChange(!lyricsRomanizeKyrgyz) }
                 ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_romanize_macedonian)),
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = painterResource(R.drawable.settings_cyrillic),
                     title = { Text(stringResource(R.string.lyrics_romanize_macedonian)) },
                     description = { Text(stringResource(R.string.lyrics_romanize_macedonian_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lyricsRomanizeMacedonian,
                             onCheckedChange = onLyricsRomanizeMacedonianChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRomanizeMacedonian) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = { onLyricsRomanizeMacedonianChange(!lyricsRomanizeMacedonian) }
                 ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.line_by_line_option_title)),
-                    icon = painterResource(R.drawable.warning),
+                    icon = painterResource(R.drawable.settings_warning),
                     title = { Text(stringResource(R.string.line_by_line_option_title)) },
                     description = { Text(stringResource(R.string.line_by_line_option_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lyricsRomanizeCyrillicByLine,
                             onCheckedChange = {
                                 if (it) {
@@ -402,15 +287,6 @@ highlightKey: String? = null) {
                                     onLyricsRomanizeCyrillicByLineChange(false)
                                 }
                             },
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lyricsRomanizeCyrillicByLine) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
                         )
                     },
                     onClick = {
@@ -442,7 +318,7 @@ highlightKey: String? = null) {
     }
 
     TopAppBar(
-        title = { Text(stringResource(R.string.lyrics_romanize_title)) },
+        title = { SettingsBarTitle(pageTitle) { scrollState.value > 120 } },
         navigationIcon = {
             IconButton(
                 onClick = navController::navigateUp,

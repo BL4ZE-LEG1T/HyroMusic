@@ -6,7 +6,6 @@ import hyro.music.bish4l.ui.component.pageInk
 import hyro.music.bish4l.utils.joinByBullet
 import hyro.music.bish4l.utils.formatListeningDuration
 import hyro.music.bish4l.ui.component.FrostedRoundButton
-import hyro.music.bish4l.ui.component.DownloadRoundButton
 import hyro.music.bish4l.ui.component.CollectionHeader
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -38,6 +37,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 
 
 import androidx.compose.foundation.layout.Box
+
+import androidx.compose.foundation.layout.Column
 
 
 import androidx.compose.foundation.layout.Row
@@ -255,6 +256,7 @@ import hyro.music.bish4l.db.entities.Playlist
 import hyro.music.bish4l.db.entities.PlaylistSong
 
 import hyro.music.bish4l.db.entities.PlaylistSongMap
+import hyro.music.bish4l.db.entities.isChosenCover
 
 import hyro.music.bish4l.extensions.move
 
@@ -305,6 +307,7 @@ import hyro.music.bish4l.ui.screens.settings.DarkMode
 
 
 
+import hyro.music.bish4l.utils.PlaylistCovers
 import hyro.music.bish4l.utils.rememberEnumPreference
 
 import hyro.music.bish4l.utils.rememberPreference
@@ -465,6 +468,19 @@ fun LocalPlaylistScreen(
 
     val editable: Boolean = playlist?.playlist?.isEditable == true
 
+    val songIds = remember(songs) { songs.map { it.song.id } }
+    val mix = rememberPlaylistMix(viewModel.playlistId, editable, songIds)
+    var mixToEdit by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    mixToEdit?.let { (first, second) ->
+        val a = songs.firstOrNull { it.song.id == first }?.song
+        val b = songs.firstOrNull { it.song.id == second }?.song
+        if (a != null && b != null) {
+            // The next two mixes are probably opened after this one.
+            val next = songIds.zipWithNext().indexOf(first to second).let { if (it < 0) emptyList() else songIds.drop(it + 2).take(2) }
+            MixEditor(viewModel.playlistId, a, b, next) { mixToEdit = null }
+        }
+    }
+
     LaunchedEffect(songs) {
         selection.fastForEachReversed { mapId ->
             if (songs.find { it.map.id == mapId } == null) {
@@ -623,6 +639,7 @@ fun LocalPlaylistScreen(
     }
 
     val headerItems = 2
+    val swipeRemoveEnabled by rememberPreference(SwipeToRemoveSongKey, defaultValue = false)
     val lazyListState = rememberLazyListState()
     var dragInfo by remember {
         mutableStateOf<Pair<Int, Int>?>(null)
@@ -721,7 +738,8 @@ fun LocalPlaylistScreen(
             hyro.music.bish4l.ui.component.AnimatedPlaylistGradient(
                 thumbnailUrl = overrideThumbnail.value ?: playlist?.thumbnails?.firstOrNull(),
                 modifier = Modifier.fillMaxSize(),
-                scrollState = lazyListState
+                scrollState = lazyListState,
+                moving = mixToEdit == null,
             )
             val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
             val basePadding = LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues()
@@ -738,7 +756,7 @@ fun LocalPlaylistScreen(
             ) {
             playlist?.let { playlist ->
                 if (playlist.songCount == 0 && (playlist.playlist.remoteSongCount ?: 0) == 0) {
-                    item(key = "empty_placeholder") {
+                    item(key = "empty_placeholder", contentType = "empty") {
                         EmptyPlaceholder(
                             icon = R.drawable.music_note,
                             text = stringResource(R.string.playlist_is_empty),
@@ -747,20 +765,19 @@ fun LocalPlaylistScreen(
                     }
                 } else {
                     if (!isSearching) {
-                        item(key = "playlist_header") {
+                        item(key = "playlist_header", contentType = "header") {
                             LocalPlaylistHeader(
                                 playlist = playlist,
                                 songs = songs,
                                 overrideThumbnail = overrideThumbnail,
-                                downloadState = downloadState,
-                                onDownload = onDownload,
+                                mix = mix,
                                 snackbarHostState = snackbarHostState,
                                 modifier = Modifier.animateItem()
                             )
                         }
                     }
 
-                    item(key = "controls_row") {
+                    item(key = "controls_row", contentType = "controls") {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -807,6 +824,7 @@ fun LocalPlaylistScreen(
             itemsIndexed(
                 items = if (isSearching) filteredSongs else mutableSongs,
                 key = { _, song -> song.map.id },
+                contentType = { _, _ -> "song" },
             ) { index, song ->
                 ReorderableItem(
                     state = reorderableState,
@@ -826,27 +844,6 @@ fun LocalPlaylistScreen(
                         }
                     }
 
-                    val swipeRemoveEnabled by rememberPreference(SwipeToRemoveSongKey, defaultValue = false)
-                    val dismissBoxState =
-                        rememberSwipeToDismissBoxState(
-                            positionalThreshold = { totalDistance -> totalDistance }
-                        )
-                    var processedDismiss by remember { mutableStateOf(false) }
-                    LaunchedEffect(dismissBoxState.currentValue) {
-                        val dv = dismissBoxState.currentValue
-                        if (swipeRemoveEnabled && !processedDismiss && (
-                                dv == SwipeToDismissBoxValue.StartToEnd ||
-                                dv == SwipeToDismissBoxValue.EndToStart
-                            )
-                        ) {
-                            processedDismiss = true
-                            deleteFromPlaylist()
-                        }
-                        if (dv == SwipeToDismissBoxValue.Settled) {
-                            processedDismiss = false
-                        }
-                    }
-
                     val onCheckedChange: (Boolean) -> Unit = {
                         if (it) {
                             selection.add(song.map.id)
@@ -861,7 +858,7 @@ fun LocalPlaylistScreen(
                         SongListItem(
                             song = song.song,
                             isActive = false, // Handle highlight manually below
-                            isPlaying = isPlaying,
+                            isPlaying = isCurrentlyPlaying && isPlaying,
                             showInLibraryIcon = true,
                             shape = itemShape,
                             color = Color.Transparent,
@@ -872,6 +869,7 @@ fun LocalPlaylistScreen(
                                         onCheckedChange = onCheckedChange
                                     )
                                 } else {
+                                    MixSongInfo(mix.info(song.song.id))
                                     IconButton(
                                         onClick = {
                                             menuState.show {
@@ -926,6 +924,7 @@ fun LocalPlaylistScreen(
                                                     title = playlist!!.playlist.name,
                                                     items = songs.map { it.song.toMediaItem() },
                                                     startIndex = songs.indexOfFirst { it.map.id == song.map.id },
+                                                    playlistId = viewModel.playlistId,
                                                 ),
                                             )
                                         }
@@ -941,17 +940,17 @@ fun LocalPlaylistScreen(
                         )
                     }
 
-                    if (locked || inSelectMode || !swipeRemoveEnabled) {
-                        Box(modifier = Modifier.animateItem()) {
+                    val following = if (mix.on && !isSearching && !inSelectMode) mutableSongs.getOrNull(index + 1) else null
+                    Column(modifier = Modifier.animateItem()) {
+                        if (locked || inSelectMode || !swipeRemoveEnabled) {
                             content()
+                        } else {
+                            SwipeToRemove(onRemove = ::deleteFromPlaylist, content = content)
                         }
-                    } else {
-                        SwipeToDismissBox(
-                            state = dismissBoxState,
-                            backgroundContent = {},
-                            modifier = Modifier.animateItem()
-                        ) {
-                            content()
+                        if (following != null) {
+                            MixBetween(remember(mix, song.song.id, following.song.id) { mix.between(song.song.id, following.song.id) }) {
+                                mixToEdit = song.song.id to following.song.id
+                            }
                         }
                     }
                 }
@@ -991,6 +990,8 @@ fun LocalPlaylistScreen(
                 query = TextFieldValue()
             },
             onExitSelectionMode = onExitSelectionMode,
+            downloadState = downloadState.takeIf { songs.isNotEmpty() },
+            onDownload = onDownload,
             onMore = playlist?.let { shown ->
                 {
                     menuState.show {
@@ -1065,13 +1066,30 @@ fun LocalPlaylistScreen(
     }
 }
 
+/** On its own, so that rows are only made ready for it where it is switched on. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit) {
+    val remove by rememberUpdatedState(onRemove)
+    val state = rememberSwipeToDismissBoxState(positionalThreshold = { totalDistance -> totalDistance })
+    var isRemoved by remember { mutableStateOf(false) }
+    LaunchedEffect(state.currentValue) {
+        if (state.currentValue == SwipeToDismissBoxValue.Settled) {
+            isRemoved = false
+        } else if (!isRemoved) {
+            isRemoved = true
+            remove()
+        }
+    }
+    SwipeToDismissBox(state = state, backgroundContent = {}) { content() }
+}
+
 @Composable
 fun LocalPlaylistHeader(
     playlist: Playlist,
     songs: List<PlaylistSong>,
     overrideThumbnail: MutableState<String?>,
-    downloadState: Int,
-    onDownload: () -> Unit,
+    mix: PlaylistMix,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier,
 ) {
@@ -1091,9 +1109,7 @@ fun LocalPlaylistHeader(
     val editable: Boolean = playlist.playlist.isEditable
 
     val overrideThumbnail = remember {mutableStateOf<String?>(null)}
-    var isCustomThumbnail: Boolean = playlist.thumbnails.firstOrNull()?.let {
-        it.contains("studio_square_thumbnail") || it.contains("content://hyro.music.bish4l")
-    } ?: false
+    var isCustomThumbnail: Boolean = isChosenCover(playlist.playlist.thumbnailUrl)
 
 
     val result = remember { mutableStateOf<Uri?>(null) }
@@ -1150,14 +1166,20 @@ fun LocalPlaylistHeader(
     LaunchedEffect(result.value) {
         val uri = result.value ?: return@LaunchedEffect
         withContext(Dispatchers.IO) {
+            val own = try {
+                PlaylistCovers.keep(context, playlist.id, uri)
+            } catch (e: Exception) {
+                reportException(e)
+                uri.toString()
+            }
             when {
                 playlist.playlist.browseId == null -> {
-                    overrideThumbnail.value = uri.toString()
+                    overrideThumbnail.value = own
                     isCustomThumbnail = true
 
                     
                     database.query {
-                        update(playlist.playlist.copy(thumbnailUrl = uri.toString()))
+                        update(playlist.playlist.copy(thumbnailUrl = own))
                     }
                 }
 
@@ -1168,7 +1190,8 @@ fun LocalPlaylistHeader(
                         bytes!!
                     ).onSuccess { answer ->
                         // YouTube doesn't always send the new address back; its next sync does.
-                        val newThumbnailUrl = answer ?: uri.toString()
+                        val newThumbnailUrl = answer?.takeIf(::isChosenCover) ?: own
+                        syncUtils.coverSent(playlist.playlist.browseId!!)
                         overrideThumbnail.value = newThumbnailUrl
                         isCustomThumbnail = true
 
@@ -1179,10 +1202,11 @@ fun LocalPlaylistHeader(
                     }.onFailure {
                         reportException(it)
 
-                        overrideThumbnail.value = uri.toString()
+                        syncUtils.coverRefused(playlist.playlist.browseId!!)
+                        overrideThumbnail.value = own
                         isCustomThumbnail = true
                         database.query {
-                            update(playlist.playlist.copy(thumbnailUrl = uri.toString()))
+                            update(playlist.playlist.copy(thumbnailUrl = own))
                         }
 
                         val refused = (it as? ClientRequestException)?.response
@@ -1242,6 +1266,7 @@ fun LocalPlaylistHeader(
                 ListQueue(
                     title = playlist.playlist.name,
                     items = songs.map { it.song.toMediaItem() },
+                    playlistId = playlist.id,
                 )
             )
         },
@@ -1251,12 +1276,16 @@ fun LocalPlaylistHeader(
                     title = playlist.playlist.name,
                     items = songs.map { it.song.toMediaItem() },
                     startIndex = if (songs.isNotEmpty()) kotlin.random.Random.nextInt(songs.size) else 0,
+                    playlistId = playlist.id,
                 ),
                 startShuffled = true,
             )
         },
-        trailing = { DownloadRoundButton(downloadState, onDownload) },
+        trailing = {
+            if (mix.available) MixButton(mix)
+        },
         modifier = modifier,
+        below = { MixProgress(mix, Modifier.padding(top = 14.dp)) },
     ) {
             when (playlist.thumbnails.size) {
                 0 -> Surface(
@@ -1296,6 +1325,8 @@ fun LocalPlaylistHeader(
                                                 )
                                             },
                                             onRemove = {
+                                                PlaylistCovers.forget(context, playlist.id)
+                                                playlist.playlist.browseId?.let(syncUtils::coverSent)
                                                 when {
                                                     playlist.playlist.browseId == null -> {
                                                         overrideThumbnail.value = null
@@ -1363,6 +1394,8 @@ fun LocalPlaylistHeader(
                                                 )
                                             },
                                             onRemove = {
+                                                PlaylistCovers.forget(context, playlist.id)
+                                                playlist.playlist.browseId?.let(syncUtils::coverSent)
                                                 when {
                                                     playlist.playlist.browseId == null -> {
                                                         overrideThumbnail.value = null

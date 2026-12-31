@@ -17,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -35,6 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import hyro.music.bish4l.LocalPlayerAwareWindowInsets
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
+import hyro.music.bish4l.ui.component.SettingsSwitch
 import hyro.music.bish4l.constants.AiProviderKey
 import hyro.music.bish4l.constants.DeeplApiKey
 import hyro.music.bish4l.constants.DeeplFormalityKey
@@ -405,6 +407,7 @@ highlightKey: String? = null) {
         )
     }
 
+    val pageTitle = stringResource(R.string.ai_lyrics_translation)
     Column(
         Modifier
             .windowInsetsPadding(
@@ -422,6 +425,7 @@ highlightKey: String? = null) {
                 )
             )
         )
+        SettingsTitle(pageTitle)
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -430,7 +434,7 @@ highlightKey: String? = null) {
             items = listOf(
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.ai_provider)),
-                    icon = painterResource(R.drawable.explore_outlined),
+                    icon = painterResource(R.drawable.settings_compass),
                     title = { Text(stringResource(R.string.ai_provider)) },
                     description = { Text(aiProvider) },
                     onClick = { showProviderDialog = true },
@@ -447,7 +451,7 @@ highlightKey: String? = null) {
                 if (aiProvider == "Custom") {
                     Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.ai_base_url)),
-                        icon = painterResource(R.drawable.link),
+                        icon = painterResource(R.drawable.settings_link),
                         title = { Text(stringResource(R.string.ai_base_url)) },
                         description = { Text(openRouterBaseUrl.ifBlank { stringResource(R.string.not_set) }) },
                         onClick = { showBaseUrlDialog = true }
@@ -469,7 +473,7 @@ highlightKey: String? = null) {
                     add(
                         Material3SettingsItem(
     isHighlighted = (highlightKey == "DeepL ${stringResource(R.string.ai_api_key)}"),
-                            icon = painterResource(R.drawable.key),
+                            icon = painterResource(R.drawable.settings_key),
                             title = { Text("DeepL ${stringResource(R.string.ai_api_key)}") },
                             description = { 
                                 Text(
@@ -485,7 +489,7 @@ highlightKey: String? = null) {
                     add(
                         Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.ai_deepl_formality)),
-                            icon = painterResource(R.drawable.tune),
+                            icon = painterResource(R.drawable.settings_advanced),
                             title = { Text(stringResource(R.string.ai_deepl_formality)) },
                             description = { 
                                 Text(
@@ -504,7 +508,7 @@ highlightKey: String? = null) {
                     add(
                         Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.ai_api_key)),
-                            icon = painterResource(R.drawable.key),
+                            icon = painterResource(R.drawable.settings_key),
                             title = { Text(stringResource(R.string.ai_api_key)) },
                             description = { 
                                 Text(
@@ -521,7 +525,7 @@ highlightKey: String? = null) {
                         add(
                             Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.ai_model)),
-                                icon = painterResource(R.drawable.discover_tune),
+                                icon = painterResource(R.drawable.settings_engine),
                                 title = { Text(stringResource(R.string.ai_model)) },
                                 description = { Text(openRouterModel.ifBlank { stringResource(R.string.not_set) }) },
                                 onClick = { showModelDialog = true }
@@ -543,7 +547,7 @@ highlightKey: String? = null) {
                     add(
                         Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.ai_translation_mode)),
-                            icon = painterResource(R.drawable.translate),
+                            icon = painterResource(R.drawable.settings_translate),
                             title = { Text(stringResource(R.string.ai_translation_mode)) },
                             description = {
                                 Text(
@@ -570,20 +574,20 @@ highlightKey: String? = null) {
                 add(
                     Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.ai_target_language)),
-                        icon = painterResource(R.drawable.language),
+                        icon = painterResource(R.drawable.settings_content),
                         title = { Text(stringResource(R.string.ai_target_language)) },
-                        description = { Text(LanguageCodeToName[translateLanguage] ?: translateLanguage) },
+                        value = { Text(LanguageCodeToName[translateLanguage] ?: translateLanguage) },
                         onClick = { showLanguageDialog = true }
                     )
                 )
                 add(
                     Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.ai_auto_translate)),
-                        icon = painterResource(R.drawable.translate),
+                        icon = painterResource(R.drawable.settings_translate),
                         title = { Text(stringResource(R.string.ai_auto_translate)) },
                         description = { Text(stringResource(R.string.ai_auto_translate_desc)) },
                         trailingContent = {
-                            Switch(
+                            SettingsSwitch(
                                 checked = autoTranslate,
                                 onCheckedChange = { autoTranslate = it }
                             )
@@ -604,11 +608,11 @@ highlightKey: String? = null) {
                 add(
                     Material3SettingsItem(
                         isHighlighted = (highlightKey == stringResource(R.string.ai_recommendations)),
-                        icon = painterResource(R.drawable.sparks),
+                        icon = painterResource(R.drawable.settings_sparks),
                         title = { Text(stringResource(R.string.ai_recommendations)) },
                         description = { Text(stringResource(R.string.ai_recommendations_desc)) },
                         trailingContent = {
-                            Switch(
+                            SettingsSwitch(
                                 checked = aiRecommendations,
                                 onCheckedChange = { aiRecommendations = it }
                             )
@@ -620,7 +624,7 @@ highlightKey: String? = null) {
                     add(
                         Material3SettingsItem(
                             isHighlighted = false,
-                            icon = painterResource(R.drawable.sync),
+                            icon = painterResource(R.drawable.settings_refresh),
                             title = { Text(stringResource(R.string.ai_recommendations_refresh)) },
                             description = { Text(stringResource(R.string.ai_recommendations_refresh_desc)) },
                             onClick = {
@@ -644,7 +648,7 @@ highlightKey: String? = null) {
     }
 
     TopAppBar(
-        title = { Text(stringResource(R.string.ai_lyrics_translation)) },
+        title = { SettingsBarTitle(pageTitle) { scrollState.value > 120 } },
         navigationIcon = {
             IconButton(onClick = { navController.navigateUp() }) {
                 Icon(

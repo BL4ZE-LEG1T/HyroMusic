@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -35,6 +34,8 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import hyro.music.bish4l.LocalPlayerAwareWindowInsets
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
 import hyro.music.bish4l.spotifyimport.SpotifyImportViewModel
 import hyro.music.bish4l.spotifyimport.SpotifyImportUiState
 import hyro.music.bish4l.spotifyimport.SpotifyImportProgressUi
@@ -61,11 +62,12 @@ fun SpotifyImportScreen(
     var showSpotifySources by remember { mutableStateOf(false) }
     var showAddByLink by remember { mutableStateOf(false) }
 
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     Scaffold(
-        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.spotify_import_title)) },
+                title = { SettingsBarTitle(stringResource(R.string.spotify_import_title)) { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 120 } },
                 navigationIcon = {
                     IconButton(
                         onClick = navController::navigateUp,
@@ -74,7 +76,6 @@ fun SpotifyImportScreen(
                         Icon(painterResource(R.drawable.arrow_back), null)
                     }
                 },
-                scrollBehavior = scrollBehavior
             )
         }
     ) { innerPadding ->
@@ -84,6 +85,7 @@ fun SpotifyImportScreen(
                 .windowInsetsPadding(
                     LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                 ),
+            state = listState,
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
                 bottom = innerPadding.calculateBottomPadding() + 32.dp,
@@ -94,10 +96,8 @@ fun SpotifyImportScreen(
         ) {
             item {
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Material3SettingsGroup(
-                    title = "Spotify Import",
+                SettingsTitle(stringResource(R.string.spotify_import_title), bottom = 20.dp)
+                Material3SettingsGroup(
                     items = spotifyImportItems(
                         state = state,
                         viewModel = spotifyImportViewModel,
@@ -153,7 +153,7 @@ private fun spotifyImportItems(
             Material3SettingsItem(
                 title = { Text(stringResource(R.string.spotify_import_by_link)) },
                 description = { Text(stringResource(R.string.spotify_import_by_link_desc)) },
-                icon = painterResource(R.drawable.link),
+                icon = painterResource(R.drawable.settings_link),
                 enabled = false,
                 onClick = onAddByLink,
             ),
@@ -172,7 +172,7 @@ private fun spotifyImportItems(
             Material3SettingsItem(
                 title = { Text(stringResource(R.string.spotify_import_by_link)) },
                 description = { Text(stringResource(R.string.spotify_import_by_link_desc)) },
-                icon = painterResource(R.drawable.link),
+                icon = painterResource(R.drawable.settings_link),
                 enabled = state.progress == null && !state.isLoading,
                 onClick = onAddByLink,
             ),
@@ -217,28 +217,28 @@ private fun spotifyImportItems(
             title = { Text(stringResource(R.string.spotify_select_sources)) },
             description = playlistsDescription,
             trailingContent = playlistsTrailing,
-            icon = painterResource(R.drawable.playlist_play),
+            icon = painterResource(R.drawable.settings_queue),
             enabled = state.hasSources && state.progress == null && !state.isLoadingPlaylists,
             onClick = onSelectSources,
         ),
         Material3SettingsItem(
             title = { Text(stringResource(R.string.spotify_import_by_link)) },
             description = { Text(stringResource(R.string.spotify_import_by_link_desc)) },
-            icon = painterResource(R.drawable.link),
+            icon = painterResource(R.drawable.settings_link),
             enabled = idle,
             onClick = onAddByLink,
         ),
         Material3SettingsItem(
             title = { Text(stringResource(R.string.spotify_import_selected)) },
             description = { Text(stringResource(R.string.spotify_selected_count, state.selectedSourceIds.size)) },
-            icon = painterResource(R.drawable.playlist_add),
+            icon = painterResource(R.drawable.settings_playlist_add),
             enabled = state.canImport,
             onClick = { viewModel.importSelectedSources() },
         ),
         Material3SettingsItem(
             title = { Text(stringResource(R.string.spotify_refresh)) },
             description = { Text(stringResource(R.string.spotify_import_desc)) },
-            icon = painterResource(R.drawable.sync),
+            icon = painterResource(R.drawable.settings_refresh),
             trailingContent = if (state.isLoadingPlaylists) {
                 {
                     CircularProgressIndicator(
@@ -253,7 +253,7 @@ private fun spotifyImportItems(
         Material3SettingsItem(
             title = { Text(stringResource(R.string.action_logout)) },
             description = { Text(stringResource(R.string.action_logout_desc)) },
-            icon = painterResource(R.drawable.logout),
+            icon = painterResource(R.drawable.settings_logout),
             enabled = idle,
             onClick = { viewModel.logout() },
         ),

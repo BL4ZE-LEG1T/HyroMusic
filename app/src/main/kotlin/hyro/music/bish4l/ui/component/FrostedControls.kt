@@ -108,17 +108,20 @@ fun FrostedRoundButton(
 /** Downloads a whole list; shows that it is loading, and when everything is on the phone. */
 @Composable
 fun DownloadRoundButton(downloadState: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    FrostedRoundButton(onClick = onClick, modifier = modifier) { DownloadSymbol(downloadState, 22.dp) }
+}
+
+@Composable
+fun DownloadSymbol(downloadState: Int, size: Dp = 24.dp) {
     if (downloadState == Download.STATE_DOWNLOADING) {
-        FrostedRoundButton(onClick = onClick, modifier = modifier) {
-            CircularProgressIndicator(strokeWidth = 2.dp, color = pageInk, modifier = Modifier.size(20.dp))
-        }
+        CircularProgressIndicator(strokeWidth = 2.dp, color = pageInk, modifier = Modifier.size(20.dp))
     } else {
         val done = downloadState == Download.STATE_COMPLETED
-        FrostedRoundButton(
-            icon = if (done) R.drawable.offline else R.drawable.download,
-            description = stringResource(if (done) R.string.remove_download else R.string.action_download),
-            onClick = onClick,
-            modifier = modifier,
+        Icon(
+            painter = painterResource(if (done) R.drawable.offline else R.drawable.download),
+            contentDescription = stringResource(if (done) R.string.remove_download else R.string.action_download),
+            tint = pageInk,
+            modifier = Modifier.size(size),
         )
     }
 }

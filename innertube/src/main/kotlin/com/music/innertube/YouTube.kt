@@ -64,6 +64,7 @@ import com.music.innertube.pages.PlaylistPage
 import com.music.innertube.pages.RelatedPage
 import com.music.innertube.pages.SearchPage
 import com.music.innertube.pages.SearchResult
+import com.music.innertube.pages.trendingFromExplore
 import com.music.innertube.pages.SearchSuggestionPage
 import com.music.innertube.pages.SearchSummary
 import com.music.innertube.pages.SearchSummaryPage
@@ -752,7 +753,10 @@ object YouTube {
                 .orEmpty(),
             newMusicVideos = NewMusicVideos.fromExplore(
                 response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents
-            )
+            ),
+            trending = trendingFromExplore(
+                response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents
+            ),
         )
     }
 
@@ -768,6 +772,20 @@ object YouTube {
         val response = innerTube.browse(WEB_REMIX, browseId = "FEmusic_moods_and_genres").body<BrowseResponse>()
         response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents!!
             .mapNotNull(MoodAndGenres.Companion::fromSectionListRendererContent)
+    }
+
+    /** The mixes YouTube makes for the signed-in account. */
+    suspend fun mixedForYou(): Result<List<PlaylistItem>> = runCatching {
+        val response = innerTube.browse(WEB_REMIX, browseId = "FEmusic_mixed_for_you", setLogin = true).body<BrowseResponse>()
+        response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents.orEmpty()
+            .flatMap { content ->
+                content.gridRenderer?.items?.mapNotNull { it.musicTwoRowItemRenderer }
+                    ?: content.musicCarouselShelfRenderer?.contents?.mapNotNull { it.musicTwoRowItemRenderer }.orEmpty()
+            }
+            .mapNotNull { HomePage.Section.fromMusicTwoRowItemRenderer(it) as? PlaylistItem }
+            // "Liked Music" is among them, but it is a playlist and no mix.
+            .filter { it.id.startsWith("RD") }
+            .distinctBy { it.id }
     }
 
     suspend fun browse(browseId: String, params: String?): Result<BrowseResult> = runCatching {
@@ -1133,6 +1151,7 @@ object YouTube {
                         } == true
                     )
                 }
+                renderer.isPlaylist -> HomePage.Section.fromMusicTwoRowItemRenderer(renderer)
                 else -> null
             }
         } catch (e: Exception) {

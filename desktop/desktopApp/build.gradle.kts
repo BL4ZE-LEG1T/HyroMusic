@@ -73,8 +73,8 @@ sourceSets.main { resources.srcDir(relayResources) }
 tasks.named("processResources") { dependsOn(writeRelaySettings) }
 
 // The version of the Windows app. Raise it for every release, here and as "windowsVersion" in
-// update.json: Windows only upgrades to a higher number. For a test build: -PhyroVersion=1.1.1
-val hyroVersion = providers.gradleProperty("hyroVersion").getOrElse("1.1.0")
+// update.json: Windows only upgrades to a higher number. For a test build: -PhyroVersion=1.1.2
+val hyroVersion = providers.gradleProperty("hyroVersion").getOrElse("1.1.1")
 
 compose.desktop {
     application {

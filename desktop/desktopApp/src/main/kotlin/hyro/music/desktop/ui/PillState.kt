@@ -13,6 +13,9 @@ class PillState {
     var pinned by mutableStateOf(false)
     var scrolledAway by mutableStateOf(false)
 
+    /** The volume slider is open above the player, which then stays full size. */
+    var volumeOpen by mutableStateOf(false)
+
     /** Scrolls the open page, for wheel turns over the player. */
     var scrollPage: (Float) -> Unit = {}
 

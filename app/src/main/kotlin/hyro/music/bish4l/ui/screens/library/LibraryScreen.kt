@@ -15,9 +15,17 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import hyro.music.bish4l.ui.utils.rememberIosOverscrollFactory
 
+@Composable
+fun LibraryScreen(navController: NavController) = WithIosOverscroll {
+    Box(modifier = Modifier.fillMaxSize()) {
+        LibraryMixScreen(navController = navController)
+    }
+}
+
+/** The page bounces at its ends, and lies still again after a change of page. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun LibraryScreen(navController: NavController) {
+fun WithIosOverscroll(content: @Composable () -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsState()
     val isTransitionRunning = lifecycleState != Lifecycle.State.RESUMED
@@ -33,11 +41,5 @@ fun LibraryScreen(navController: NavController) {
         }
     }
 
-    CompositionLocalProvider(LocalOverscrollFactory provides iosOverscrollFactory) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            LibraryMixScreen(navController = navController)
-        }
-    }
+    CompositionLocalProvider(LocalOverscrollFactory provides iosOverscrollFactory, content = content)
 }

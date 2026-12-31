@@ -12,8 +12,8 @@ import java.io.IOException
  * Downloads a song in bounded requests.
  *
  * It must report the song's real length: Media3 doesn't save a stream of unknown length, and it
- * remembers the point where a stream ends as the song's length. So once the length is known, a
- * connection that stays broken is an error and never looks like the end of the song.
+ * remembers the point where a stream ends as the song's length. So a connection that stays broken is
+ * an error and never looks like the end of the song.
  */
 class ChunkingDataSource(
     private val upstream: DataSource,
@@ -106,19 +106,13 @@ class ChunkingDataSource(
                 }
                 throw e
             }
-            return try {
-                val newBytes = upstream.read(buffer, offset, readLength)
-                if (newBytes == C.RESULT_END_OF_INPUT || newBytes == -1) {
-                    if (lengthIsKnown()) throw IOException("The song stopped arriving partway through")
-                    C.RESULT_END_OF_INPUT
-                } else {
-                    bytesReadTotal += newBytes
-                    newBytes
-                }
-            } catch (e: Exception) {
-                if (lengthIsKnown()) throw e
-                C.RESULT_END_OF_INPUT
+            val newBytes = upstream.read(buffer, offset, readLength)
+            if (newBytes == C.RESULT_END_OF_INPUT) {
+                if (lengthIsKnown()) throw IOException("The song stopped arriving partway through")
+                return C.RESULT_END_OF_INPUT
             }
+            bytesReadTotal += newBytes
+            return newBytes
         }
         bytesReadTotal += bytes
         return bytes

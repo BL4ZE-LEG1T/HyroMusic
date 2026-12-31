@@ -2,11 +2,6 @@
 
 package hyro.music.bish4l.ui.screens.settings
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,16 +23,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BrightnessAuto
-import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,19 +44,26 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.pageInk
+import hyro.music.bish4l.ui.component.frosted
+import hyro.music.bish4l.ui.component.SettingsHeading
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
+import hyro.music.bish4l.ui.component.SettingsSwitch
 import hyro.music.bish4l.constants.DarkModeKey
 import hyro.music.bish4l.constants.DynamicThemeKey
 import hyro.music.bish4l.constants.PureBlackKey
@@ -79,7 +74,6 @@ import hyro.music.bish4l.utils.rememberEnumPreference
 import hyro.music.bish4l.utils.rememberPreference
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.foundation.layout.height
@@ -110,10 +104,11 @@ highlightKey: String? = null) {
         onDynamicThemeChange(color == DefaultThemeColor)
     }
 
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.theme_colors), fontWeight = FontWeight.Bold) },
+                title = { SettingsBarTitle(stringResource(R.string.theme_colors)) { listState.firstVisibleItemIndex > 0 } },
                 navigationIcon = {
                     IconButton(onClick = { navController.navigateUp() }) {
                         Icon(painterResource(R.drawable.arrow_back), contentDescription = stringResource(R.string.cd_back))
@@ -129,62 +124,50 @@ highlightKey: String? = null) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.1f),
-                            MaterialTheme.colorScheme.surface
-                        )
-                    )
-                )
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+            state = listState,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item { SettingsTitle(stringResource(R.string.theme_colors)) }
             item {
-                Text(
-                    text = stringResource(R.string.theme_mode),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 12.dp, start = 4.dp)
-                )
+                SettingsHeading(stringResource(R.string.theme_mode))
                 
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         ThemeModeCard(
                             modifier = Modifier.weight(1f),
                             title = stringResource(R.string.dark_theme_follow_system),
-                            icon = Icons.Rounded.BrightnessAuto,
+                            icon = R.drawable.settings_appearance,
                             isSelected = darkMode == DarkMode.AUTO,
                             onClick = { onDarkModeChange(DarkMode.AUTO); onPureBlackChange(false) }
                         )
                         ThemeModeCard(
                             modifier = Modifier.weight(1f),
                             title = "Light",
-                            icon = Icons.Rounded.LightMode,
+                            icon = R.drawable.settings_sun,
                             isSelected = darkMode == DarkMode.OFF,
                             onClick = { onDarkModeChange(DarkMode.OFF); onPureBlackChange(false) }
                         )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         ThemeModeCard(
                             modifier = Modifier.weight(1f),
                             title = "Dark",
-                            icon = Icons.Rounded.DarkMode,
+                            icon = R.drawable.settings_moon,
                             isSelected = darkMode == DarkMode.ON && !pureBlack,
                             onClick = { onDarkModeChange(DarkMode.ON); onPureBlackChange(false) }
                         )
                         ThemeModeCard(
                             modifier = Modifier.weight(1f),
                             title = "AMOLED",
-                            icon = Icons.Rounded.Contrast,
+                            icon = R.drawable.settings_black,
                             isSelected = pureBlack,
                             onClick = { onDarkModeChange(DarkMode.ON); onPureBlackChange(true) }
                         )
@@ -192,41 +175,20 @@ highlightKey: String? = null) {
                 }
             }
 
-            item {
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                )
-            }
-
             if (!pureBlack) {
                 item {
                     val showPaletteEditor = darkMode != DarkMode.ON
                     
                     if (showPaletteEditor) {
-                        Text(
-                            text = stringResource(R.string.color_palette),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(bottom = 16.dp, start = 4.dp)
-                        )
+                        SettingsHeading(stringResource(R.string.color_palette))
                     }
                 
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(32.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f)
-                    ),
-                    elevation = CardDefaults.cardElevation(0.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
-                ) {
+                Box(Modifier.fillMaxWidth().frosted(RoundedCornerShape(24.dp))) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val isDynamic = selectedThemeColor == DefaultThemeColor
                         Row(
@@ -248,28 +210,14 @@ highlightKey: String? = null) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.palette),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
+                                Icon(painterResource(R.drawable.settings_palette), contentDescription = null, tint = pageInk, modifier = Modifier.size(24.dp))
                                 Text(
                                     text = stringResource(R.string.palette_dynamic),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = pageInk
                                 )
                             }
-                            Switch(
+                            SettingsSwitch(
                                 checked = isDynamic,
                                 onCheckedChange = { checked ->
                                     if (checked) {
@@ -283,6 +231,7 @@ highlightKey: String? = null) {
 
                         AnimatedVisibility(visible = !isDynamic && showPaletteEditor) {
                             HsvColorPicker(
+                                modifier = Modifier.padding(8.dp),
                                 initialColor = if (selectedThemeColor == DefaultThemeColor) Color(0xFF1E88E5) else selectedThemeColor,
                                 onColorCommit = { handleColorSelection(it) }
                             )
@@ -297,81 +246,28 @@ highlightKey: String? = null) {
 }
 
 @Composable
-fun ThemeModeCard(
-    modifier: Modifier = Modifier,
+private fun ThemeModeCard(
     title: String,
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1.02f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "scale"
-    )
-    val borderWidth by animateDpAsState(
-        targetValue = if (isSelected) 2.dp else 1.dp,
-        animationSpec = spring(stiffness = Spring.StiffnessMedium),
-        label = "borderWidth"
-    )
-    
-    val borderColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-    }
-    
-    val backgroundBrush = if (isSelected) {
-        Brush.linearGradient(
-            colors = listOf(
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-            )
-        )
-    } else {
-        Brush.linearGradient(
-            colors = listOf(
-                MaterialTheme.colorScheme.surfaceContainerLow,
-                MaterialTheme.colorScheme.surfaceContainerLow
-            )
-        )
-    }
-
-    Box(
+    val shape = RoundedCornerShape(24.dp)
+    val ink = pageInk.copy(alpha = if (isSelected) 1f else 0.55f)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(RoundedCornerShape(24.dp))
-            .background(backgroundBrush)
-            .border(borderWidth, borderColor, RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 24.dp, horizontal = 12.dp),
-        contentAlignment = Alignment.Center
+            .frosted(shape)
+            .then(if (isSelected) Modifier.border(1.5.dp, pageInk, shape) else Modifier)
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
+            .padding(vertical = 22.dp, horizontal = 12.dp),
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(32.dp)
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-            )
-        }
+        Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(28.dp))
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
-
-
-
 
 @Composable
 fun HsvColorPicker(

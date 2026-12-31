@@ -6,20 +6,12 @@ import hyro.music.bish4l.ui.component.LocalSettingLevel
 import hyro.music.bish4l.ui.component.SettingLevel
 import hyro.music.bish4l.ui.screens.settings.AdvancedSettings
 import android.app.Activity
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.AnimatedContentScope
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollFactory
@@ -53,6 +45,7 @@ import hyro.music.bish4l.ui.screens.artist.ArtistSongsScreen
 import hyro.music.bish4l.ui.screens.equalizer.EqScreen
 import hyro.music.bish4l.ui.screens.library.LibraryScreen
 import hyro.music.bish4l.ui.screens.library.LocalSongScreen
+import hyro.music.bish4l.ui.screens.library.WithIosOverscroll
 import hyro.music.bish4l.ui.screens.playlist.AutoPlaylistScreen
 import hyro.music.bish4l.ui.screens.playlist.CachePlaylistScreen
 import hyro.music.bish4l.ui.screens.playlist.LocalPlaylistScreen
@@ -90,47 +83,6 @@ import hyro.music.bish4l.ui.screens.ambient.AmbientModeScreen
 
 const val SETTINGS_ROUTE = "settings"
 
-val SpringSlideSpec = spring<IntOffset>(
-    dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = Spring.StiffnessMediumLow
-)
-
-val SettingsSubPageEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-    slideInVertically(
-        animationSpec = SpringSlideSpec,
-        initialOffsetY = { it / 4 }
-    ) + fadeIn(
-        animationSpec = SpringFadeSpec
-    )
-}
-
-val SettingsSubPageExitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-    slideOutVertically(
-        animationSpec = SpringSlideSpec,
-        targetOffsetY = { -it / 4 }
-    ) + fadeOut(
-        animationSpec = SpringFadeSpec
-    )
-}
-
-val SettingsSubPagePopEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-    slideInVertically(
-        animationSpec = SpringSlideSpec,
-        initialOffsetY = { -it / 4 }
-    ) + fadeIn(
-        animationSpec = SpringFadeSpec
-    )
-}
-
-val SettingsSubPagePopExitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-    slideOutVertically(
-        animationSpec = SpringSlideSpec,
-        targetOffsetY = { it / 4 }
-    ) + fadeOut(
-        animationSpec = SpringFadeSpec
-    )
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 fun NavGraphBuilder.settingsComposable(
     route: String,
@@ -142,10 +94,6 @@ fun NavGraphBuilder.settingsComposable(
         route = route,
         arguments = arguments,
         deepLinks = deepLinks,
-        enterTransition = SettingsSubPageEnterTransition,
-        exitTransition = SettingsSubPageExitTransition,
-        popEnterTransition = SettingsSubPagePopEnterTransition,
-        popExitTransition = SettingsSubPagePopExitTransition,
         content = { backStackEntry ->
             val lifecycleOwner = LocalLifecycleOwner.current
             val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsState()
@@ -168,13 +116,6 @@ fun NavGraphBuilder.settingsComposable(
         }
     )
 }
-
-val SpringFadeSpec = spring<Float>(
-    stiffness = Spring.StiffnessMedium
-)
-
-val SpringSlideAnimationSpec = SpringSlideSpec
-val SpringFadeAnimationSpec = SpringFadeSpec
 
 @OptIn(ExperimentalMaterial3Api::class)
 fun NavGraphBuilder.navigationBuilder(
@@ -221,6 +162,14 @@ fun NavGraphBuilder.navigationBuilder(
             navController = navController,
             pureBlack = pureBlack
         )
+    }
+
+    composable(Screens.Explore.route) {
+        WithIosOverscroll { ExploreScreen(navController) }
+    }
+
+    composable(Screens.Radio.route) {
+        WithIosOverscroll { RadioScreen(navController) }
     }
 
     composable(Screens.Library.route) {
@@ -458,41 +407,7 @@ fun NavGraphBuilder.navigationBuilder(
         YouTubeBrowseScreen(navController)
     }
 
-    composable(
-        route = SETTINGS_ROUTE,
-        enterTransition = {
-            slideInVertically(
-                animationSpec = SpringSlideSpec,
-                initialOffsetY = { -it / 4 }
-            ) + fadeIn(
-                animationSpec = SpringFadeSpec
-            )
-        },
-        exitTransition = {
-            slideOutVertically(
-                animationSpec = SpringSlideSpec,
-                targetOffsetY = { -it / 4 }
-            ) + fadeOut(
-                animationSpec = SpringFadeSpec
-            )
-        },
-        popEnterTransition = {
-            slideInVertically(
-                animationSpec = SpringSlideSpec,
-                initialOffsetY = { -it / 4 }
-            ) + fadeIn(
-                animationSpec = SpringFadeSpec
-            )
-        },
-        popExitTransition = {
-            slideOutVertically(
-                animationSpec = SpringSlideSpec,
-                targetOffsetY = { it / 4 }
-            ) + fadeOut(
-                animationSpec = SpringFadeSpec
-            )
-        }
-    ) {
+    composable(SETTINGS_ROUTE) {
         SettingsScreen(navController, scrollBehavior)
     }
 
@@ -586,8 +501,11 @@ fun NavGraphBuilder.navigationBuilder(
         )
     }
 
-    settingsComposable("settings/advanced") {
-        AdvancedSettings(navController)
+    settingsComposable(
+        route = "settings/advanced?highlightKey={highlightKey}",
+        arguments = listOf(navArgument("highlightKey") { type = NavType.StringType; nullable = true })
+    ) { backStackEntry ->
+        AdvancedSettings(navController, highlightKey = backStackEntry.arguments?.getString("highlightKey"))
     }
 
     settingsComposable(

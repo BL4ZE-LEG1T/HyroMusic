@@ -63,6 +63,9 @@ fun BoxScope.PlaylistTopBar(
     onStartSearch: () -> Unit = {},
     onDismissSearch: () -> Unit = {},
     onExitSelectionMode: () -> Unit = {},
+    /** Null hides the download button; for pages that have none of their own further down. */
+    downloadState: Int? = null,
+    onDownload: () -> Unit = {},
     onMore: (() -> Unit)? = null,
     selectionActions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -213,6 +216,9 @@ fun BoxScope.PlaylistTopBar(
                                     contentDescription = stringResource(R.string.search),
                                     tint = pageInk,
                                 )
+                            }
+                            if (downloadState != null) {
+                                M3IconButton(onClick = onDownload, modifier = Modifier.size(44.dp)) { DownloadSymbol(downloadState) }
                             }
                             onMore?.let {
                                 M3IconButton(onClick = it, modifier = Modifier.size(44.dp)) {

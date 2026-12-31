@@ -71,6 +71,7 @@ import hyro.music.desktop.ui.screens.AlbumScreen
 import hyro.music.desktop.ui.screens.AlbumsScreen
 import hyro.music.desktop.ui.screens.ArtistScreen
 import hyro.music.desktop.ui.screens.ArtistsScreen
+import hyro.music.desktop.ui.screens.DownloadedListScreen
 import hyro.music.desktop.ui.screens.DownloadedScreen
 import hyro.music.desktop.ui.screens.HistoryScreen
 import hyro.music.desktop.ui.screens.HomeScreen
@@ -226,6 +227,7 @@ private fun Pages(app: AppState) {
                 Route.Albums -> AlbumsScreen()
                 Route.Songs -> SongsScreen()
                 Route.Downloaded -> DownloadedScreen()
+                is Route.DownloadedList -> DownloadedListScreen(route.id)
                 Route.Settings -> SettingsScreen()
                 Route.Together -> TogetherScreen()
                 Route.Liked -> LikedScreen()

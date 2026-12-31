@@ -62,7 +62,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -98,6 +97,12 @@ import coil3.compose.AsyncImage
 import hyro.music.bish4l.LocalListenTogetherManager
 import hyro.music.bish4l.LocalPlayerAwareWindowInsets
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.pageInk
+import hyro.music.bish4l.ui.component.SettingsTitle
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.BetaBadge
+import androidx.compose.foundation.BorderStroke
+import hyro.music.bish4l.ui.component.SettingsSwitch
 import hyro.music.bish4l.constants.AppBarHeight
 import hyro.music.bish4l.constants.ListenTogetherUsernameKey
 import hyro.music.bish4l.listentogether.ListenTogetherEvent
@@ -219,11 +224,12 @@ fun ListenTogetherScreen(
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = windowInsets.asPaddingValues().calculateTopPadding() + AppBarHeight + 8.dp,
+            top = windowInsets.asPaddingValues().calculateTopPadding(),
             bottom = windowInsets.asPaddingValues().calculateBottomPadding() + 24.dp + AppBarHeight,
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        item { SettingsTitle(stringResource(R.string.listen_together), badge = { BetaBadge() }) }
         when (roomState.phase) {
             RoomPhase.ENDED -> {
                 item {
@@ -426,7 +432,11 @@ fun ListenTogetherScreen(
     }
 
     TopAppBar(
-        title = { BetaTitle(stringResource(R.string.listen_together)) },
+        title = {
+            SettingsBarTitle(stringResource(R.string.listen_together)) {
+                lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 120
+            }
+        },
         navigationIcon = {
             IconButton(
                 onClick = navController::navigateUp,
@@ -477,8 +487,9 @@ private fun ConnectingRoomCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = pageInk.copy(alpha = 0.07f),
         ),
+        border = BorderStroke(1.dp, pageInk.copy(alpha = 0.13f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
@@ -518,8 +529,9 @@ private fun WaitingApprovalCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = pageInk.copy(alpha = 0.07f),
         ),
+        border = BorderStroke(1.dp, pageInk.copy(alpha = 0.13f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
@@ -560,8 +572,9 @@ private fun EndedRoomCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = pageInk.copy(alpha = 0.07f),
         ),
+        border = BorderStroke(1.dp, pageInk.copy(alpha = 0.13f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
@@ -613,8 +626,9 @@ private fun RoomStatusCard(
             .animateContentSize(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = pageInk.copy(alpha = 0.07f),
         ),
+        border = BorderStroke(1.dp, pageInk.copy(alpha = 0.13f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
@@ -769,8 +783,9 @@ private fun RoomPlaybackQueueCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = pageInk.copy(alpha = 0.07f),
         ),
+        border = BorderStroke(1.dp, pageInk.copy(alpha = 0.13f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
@@ -938,8 +953,9 @@ private fun ConnectedUsersSection(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = pageInk.copy(alpha = 0.07f),
         ),
+        border = BorderStroke(1.dp, pageInk.copy(alpha = 0.13f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -1068,8 +1084,9 @@ private fun PendingJoinRequestsSection(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = pageInk.copy(alpha = 0.07f),
         ),
+        border = BorderStroke(1.dp, pageInk.copy(alpha = 0.13f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -1141,8 +1158,9 @@ private fun PendingSuggestionsSection(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = pageInk.copy(alpha = 0.07f),
         ),
+        border = BorderStroke(1.dp, pageInk.copy(alpha = 0.13f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -1241,8 +1259,9 @@ private fun JoinCreateRoomSection(
             .animateContentSize(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = pageInk.copy(alpha = 0.07f),
         ),
+        border = BorderStroke(1.dp, pageInk.copy(alpha = 0.13f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
@@ -1426,11 +1445,11 @@ private fun RoomRulesCard(
     Material3SettingsGroup(
         items = listOf(
             Material3SettingsItem(
-                icon = painterResource(R.drawable.music_note),
+                icon = painterResource(R.drawable.settings_note),
                 title = { Text(stringResource(R.string.listen_together_host_only_control)) },
                 description = { Text(stringResource(R.string.listen_together_host_only_control_desc)) },
                 trailingContent = {
-                    Switch(
+                    SettingsSwitch(
                         checked = hostOnlyControl,
                         onCheckedChange = onHostOnlyControlChange,
                     )
@@ -1438,11 +1457,11 @@ private fun RoomRulesCard(
                 onClick = { onHostOnlyControlChange(!hostOnlyControl) },
             ),
             Material3SettingsItem(
-                icon = painterResource(R.drawable.done),
+                icon = painterResource(R.drawable.settings_check),
                 title = { Text(stringResource(R.string.listen_together_join_approval_rule)) },
                 description = { Text(stringResource(R.string.listen_together_join_approval_rule_desc)) },
                 trailingContent = {
-                    Switch(
+                    SettingsSwitch(
                         checked = joinApproval,
                         onCheckedChange = onJoinApprovalChange,
                     )
@@ -1458,7 +1477,7 @@ private fun SettingsLinkCard(onClick: () -> Unit) {
     Material3SettingsGroup(
         items = listOf(
             Material3SettingsItem(
-                icon = painterResource(R.drawable.settings),
+                icon = painterResource(R.drawable.settings_advanced),
                 title = { Text(stringResource(R.string.settings)) },
                 description = { Text(stringResource(R.string.listen_together_settings_desc)) },
                 onClick = onClick,
@@ -1473,8 +1492,9 @@ private fun HowItWorksCard() {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = pageInk.copy(alpha = 0.07f),
         ),
+        border = BorderStroke(1.dp, pageInk.copy(alpha = 0.13f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(

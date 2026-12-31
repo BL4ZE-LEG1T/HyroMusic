@@ -1,5 +1,6 @@
 package hyro.music.desktop.ui.components
 
+import hyro.music.desktop.data.LocalPlaylist
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,6 +69,7 @@ import hyro.music.desktop.theme.CoverShade
 import hyro.music.desktop.theme.HyroTheme
 import hyro.music.desktop.theme.IconSize
 import hyro.music.desktop.theme.Space
+import hyro.music.desktop.ui.DownloadMark
 import hyro.music.desktop.ui.LocalApp
 import hyro.music.desktop.ui.LocalPageEdges
 import hyro.music.desktop.ui.MenuEntry
@@ -163,6 +165,13 @@ fun Collage(tracks: List<Track>, modifier: Modifier, shape: Shape = Corner.card)
     }
 }
 
+/** A playlist's own picture, or else the covers of its songs. */
+@Composable
+fun PlaylistCover(playlist: LocalPlaylist, modifier: Modifier, shape: Shape = Corner.card) {
+    val own = LocalApp.current.store.coverOf(playlist) ?: return Collage(playlist.tracks, modifier, shape)
+    Art(own, 400, modifier, shape, HyroIcons.Playlist)
+}
+
 /** A quiet tile with an icon where there is no cover, such as Liked songs. */
 @Composable
 fun IconTile(icon: ImageVector, modifier: Modifier, shape: Shape = Corner.card) =
@@ -207,6 +216,8 @@ fun TrackRow(
     divider: Boolean = false,
     isCurrent: Boolean = LocalApp.current.player.current?.id == track.id,
     extraMenu: List<MenuEntry> = emptyList(),
+    /** Shows whether the song is on this PC. */
+    downloadMark: Boolean = true,
 ) {
     val app = LocalApp.current
     val c = HyroTheme.colors
@@ -253,10 +264,13 @@ fun TrackRow(
                 track.title, style = HyroTheme.type.headline,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                track.subtitle, style = HyroTheme.type.caption, color = c.textSecondary,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (downloadMark) DownloadMark(app, track.id)
+                Text(
+                    track.subtitle, style = HyroTheme.type.caption, color = c.textSecondary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (showAlbum) {
             Text(

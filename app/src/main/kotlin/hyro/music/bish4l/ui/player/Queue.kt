@@ -154,7 +154,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import hyro.music.bish4l.app.isBluetoothHeadphoneConnected
-import hyro.music.bish4l.app.AudioDeviceBottomSheet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -183,6 +182,8 @@ fun Queue(
     playerBackground: PlayerBackgroundStyle = PlayerBackgroundStyle.DEFAULT,
     onToggleLyrics: () -> Unit = {},
     hazeState: HazeState? = null,
+    onShowSound: () -> Unit = {},
+    onShowAutomix: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -190,7 +191,6 @@ fun Queue(
     val menuState = LocalMenuState.current
     val effectiveHazeState = hazeState ?: LocalHazeState.current
     val bottomSheetPageState = LocalBottomSheetPageState.current
-    var showAudioDeviceBottomSheet by remember { mutableStateOf(false) }
 
     val isBluetoothConnected by produceState(initialValue = isBluetoothHeadphoneConnected(context)) {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -473,6 +473,7 @@ fun Queue(
                                                 }
                                             }
                                         },
+                                        onShowAutomix = onShowAutomix,
                                         onDismiss = menuState::dismiss,
                                         hazeState = effectiveHazeState,
                                     )
@@ -534,7 +535,7 @@ fun Queue(
                         ToggleButton(
                             checked = false,
                             onCheckedChange = {
-                                showAudioDeviceBottomSheet = true
+                                onShowSound()
                             },
                             shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
                             modifier = Modifier
@@ -626,10 +627,6 @@ fun Queue(
                     }
                 }
             }
-            if (showAudioDeviceBottomSheet) {
-                AudioDeviceBottomSheet(onDismiss = { showAudioDeviceBottomSheet = false })
-            }
-
             if (showSleepTimerDialog) {
                 ActionPromptDialog(
                     titleBar = {
@@ -887,6 +884,7 @@ fun Queue(
                                                 }
                                             }
                                         },
+                                        onShowAutomix = onShowAutomix,
                                         onDismiss = menuState::dismiss,
                                         hazeState = effectiveHazeState,
                                     )
@@ -1151,6 +1149,7 @@ fun Queue(
                     itemsIndexed(
                         items = mutableQueueWindows,
                         key = { _, item -> item.uid.toString() },
+                        contentType = { _, _ -> "song" },
                     ) { index, window ->
                         ReorderableItem(
                             state = reorderableState,
@@ -1361,6 +1360,7 @@ fun Queue(
                         itemsIndexed(
                             items = automix,
                             key = { _, it -> it.mediaId },
+                            contentType = { _, _ -> "automix" },
                         ) { index, item ->
                             Row(
                                 horizontalArrangement = Arrangement.Center,

@@ -41,6 +41,7 @@ import hyro.music.bish4l.constants.AudioQuality
 import kotlinx.coroutines.flow.first
 import hyro.music.bish4l.utils.cipher.CipherDeobfuscator
 import hyro.music.bish4l.utils.YTPlayerUtils.MAIN_CLIENT
+import hyro.music.bish4l.playback.RefusedSources
 import hyro.music.bish4l.utils.YTPlayerUtils.STREAM_FALLBACK_CLIENTS
 import hyro.music.bish4l.utils.YTPlayerUtils.validateStatus
 import hyro.music.bish4l.utils.potoken.PoTokenGenerator
@@ -224,6 +225,11 @@ object YTPlayerUtils {
      */
     private val NORMAL_CONTENT_STREAM_START_INDEX: Int = 0
 
+    /** From here on the sources give only the start of a song, or need an account. */
+    private val LAST_RESORTS_START_INDEX: Int = STREAM_FALLBACK_CLIENTS.indexOf(IPADOS)
+
+    private fun sourceName(client: YouTubeClient) = "${client.clientName} ${client.clientVersion}"
+
     /**
      * Privately-owned (uploaded) tracks need TVHTML5. Resolved by identity rather than by a
      * hardcoded index, which under the previous ordering happened to be 1 and would now point at
@@ -336,7 +342,8 @@ object YTPlayerUtils {
 
         // The first client serves nearly every song and needs nothing from the main one, so it
         // doesn't wait for it: the two are asked at the same time.
-        val firstClient = if (isUploadedTrack) null else async(Dispatchers.IO) {
+        val firstClientRefused = RefusedSources.order(videoId, listOf(0, 1)) { sourceName(STREAM_FALLBACK_CLIENTS[it]) }.first() != 0
+        val firstClient = if (isUploadedTrack || firstClientRefused) null else async(Dispatchers.IO) {
             try {
                 withTimeoutOrNull(7_000L) {
                     tryClientAttempt(
@@ -510,7 +517,10 @@ object YTPlayerUtils {
             Fix403.kv("videoId" to videoId, "tried" to cascade.size) + " :: " + cascade.joinToString(" | "),
         )
 
-        val candidateIndices = (startIndex until STREAM_FALLBACK_CLIENTS.size).toList()
+        // A source whose link for this song was just refused is asked after the others that serve
+        // whole files. The last resorts stay last.
+        val (wholeFile, lastResorts) = (startIndex until STREAM_FALLBACK_CLIENTS.size).partition { it < LAST_RESORTS_START_INDEX }
+        val candidateIndices = RefusedSources.order(videoId, wholeFile) { sourceName(STREAM_FALLBACK_CLIENTS[it]) } + lastResorts
         var winningCandidate: FallbackCandidateResult? = null
 
         val winnerDeferred = CompletableDeferred<FallbackCandidateResult>()
@@ -571,6 +581,7 @@ object YTPlayerUtils {
             streamUrl = winningCandidate.streamUrl
             streamExpiresInSeconds = winningCandidate.streamExpiresInSeconds
             streamPlayerResponse = winningCandidate.streamPlayerResponse
+            RefusedSources.served(winningCandidate.streamUrl, videoId, sourceName(winningCandidate.client))
             lastDecipherDurationMs = winningCandidate.decipherMs
             logCascade("resolved")
         } else if (streamPlayerResponse == null && lastAttemptResponse != null) {

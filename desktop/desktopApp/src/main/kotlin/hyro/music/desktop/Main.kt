@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -26,9 +27,11 @@ import hyro.music.desktop.account.PhoneLogin
 import hyro.music.desktop.account.YouTubeAccountService
 import hyro.music.desktop.account.forComputer
 import hyro.music.desktop.account.forGroup
+import hyro.music.desktop.data.ArtLoader
 import hyro.music.desktop.data.LibraryStore
 import hyro.music.desktop.data.MusicRepository
 import hyro.music.desktop.data.toTrack
+import hyro.music.desktop.download.Downloads
 import hyro.music.desktop.player.PlayerController
 import hyro.music.desktop.player.PlayerEngine
 import hyro.music.desktop.player.StreamResolver
@@ -90,7 +93,9 @@ fun createApp(
     account.onReady = sync::start
     // A short local note of why sessions ended, to tell Google ending them from a reply that couldn't be read.
     account.onEnded = { note -> runCatching { keepNote(File(dir, "account-notes.txt"), note) } }
-    val player = PlayerController(engine, store, scope, audioAvailable, StreamResolver::resolveStream, repo::radio)
+    val downloads = Downloads(File(dir, "downloads"), scope, StreamResolver::resolveStream)
+    ArtLoader.kept = downloads::coverFor
+    val player = PlayerController(engine, store, scope, audioAvailable, { id -> downloads.streamOf(id)?.let { Result.success(it) } ?: StreamResolver.resolveStream(id) }, repo::radio)
     val relays = relay(dir)
     val linked = LinkedDevices(relays?.second, scope, File(dir, "link-group.txt"), LinkedDevices.computerName())
     val phone = PhoneLogin(relays?.first, account, scope, File(dir, "link-pending.txt"), onLinked = linked::join)
@@ -139,7 +144,9 @@ fun createApp(
             if (updater.hasNews) app.dialog = Dialog.Update
         }
     }
-    app = AppState(store, repo, player, account, sync, scope, phone, linked, handoff, rooms, updater, video, video?.let { SongVersions(player, File(dir, "video-choices.json"), it::typeOf) })
+    app = AppState(store, repo, player, account, sync, scope, phone, linked, handoff, rooms, updater, video, video?.let { SongVersions(player, File(dir, "video-choices.json"), it::typeOf) }, downloads)
+    downloads.say = { app.say(it) }
+    downloads.start()
     video?.start()
     sync.follow(player)
     account.restore()
@@ -177,6 +184,7 @@ private fun run(only: OnlyCopy) = application {
     val close = {
         app.account.cancelSignIn()
         app.store.flush()
+        app.downloads?.flush()
         app.video?.release()
         app.player.engine.release()
         exitApplication()
@@ -194,7 +202,10 @@ private fun run(only: OnlyCopy) = application {
         undecorated = true,
         onPreviewKeyEvent = app::onKey,
     ) {
-        LaunchedEffect(Unit) { WindowResizeHelper.attach(this@Window.window) }
+        LaunchedEffect(Unit) {
+            WindowResizeHelper.attach(this@Window.window)
+            snapshotFlow { window.placement }.collect { WindowResizeHelper.showFrame(this@Window.window, it == WindowPlacement.Floating) }
+        }
         LaunchedEffect(Unit) {
             only.onShow {
                 window.isMinimized = false
@@ -205,7 +216,12 @@ private fun run(only: OnlyCopy) = application {
                 frame.isAlwaysOnTop = false
             }
         }
-        LaunchedEffect(Unit) { snapshotFlow { !window.isMinimized }.collect { app.video?.windowShows = it } }
+        LaunchedEffect(Unit) {
+            snapshotFlow { window.isMinimized }.collect {
+                app.minimized = it
+                app.video?.windowShows = !it
+            }
+        }
         val colors = app.store.settings.theme.colors
         LaunchedEffect(colors) { WindowResizeHelper.colorFrame(this@Window.window, colors.base, colors.isDark) }
         HyroApp(app, window, close)

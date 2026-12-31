@@ -34,14 +34,15 @@ import hyro.music.bish4l.db.entities.Artist
 import hyro.music.bish4l.db.entities.ArtistEntity
 import hyro.music.bish4l.db.entities.Event
 import hyro.music.bish4l.db.entities.EventWithSong
-import hyro.music.bish4l.db.entities.BeatInfoEntity
 import hyro.music.bish4l.db.entities.FormatEntity
 import hyro.music.bish4l.db.entities.LyricsEntity
 import hyro.music.bish4l.db.entities.PlayCountEntity
 import hyro.music.bish4l.db.entities.Playlist
 import hyro.music.bish4l.db.entities.PlaylistEntity
+import hyro.music.bish4l.db.entities.PlaylistMixEntity
 import hyro.music.bish4l.db.entities.PlaylistSong
 import hyro.music.bish4l.db.entities.PlaylistSongMap
+import hyro.music.bish4l.db.entities.PlaylistSongMixEntity
 import hyro.music.bish4l.db.entities.RecognitionHistory
 import hyro.music.bish4l.db.entities.RelatedSongMap
 import hyro.music.bish4l.db.entities.SearchHistory
@@ -50,7 +51,10 @@ import hyro.music.bish4l.db.entities.Song
 import hyro.music.bish4l.db.entities.SongAlbumMap
 import hyro.music.bish4l.db.entities.SongArtistMap
 import hyro.music.bish4l.db.entities.SongEntity
+import hyro.music.bish4l.db.entities.SongMixInfoEntity
+import hyro.music.bish4l.db.entities.SongWaveEntity
 import hyro.music.bish4l.db.entities.SongWithStats
+import hyro.music.bish4l.db.entities.coverAfterSync
 import hyro.music.bish4l.extensions.reversed
 import hyro.music.bish4l.extensions.toSQLiteQuery
 import hyro.music.bish4l.models.MediaMetadata
@@ -69,6 +73,10 @@ import java.util.Locale
 
 @Dao
 interface DatabaseDao {
+    /** How often a song was listened to, by the listening history. */
+    @Query("SELECT COUNT(*) FROM event")
+    suspend fun playedSongs(): Int
+
     @Transaction
     @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY rowId")
     fun songsByRowIdAsc(): Flow<List<Song>>
@@ -1186,6 +1194,19 @@ interface DatabaseDao {
         previewSize: Int = Int.MAX_VALUE,
     ): Flow<List<Playlist>>
 
+    /** Every song once, the one heard last first. */
+    @Transaction
+    @Query(
+        """
+        SELECT song.*
+        FROM song
+                 JOIN (SELECT songId, MAX(id) AS lastEvent FROM event GROUP BY songId ORDER BY lastEvent DESC LIMIT :limit) AS heard
+                      ON song.id = heard.songId
+        ORDER BY heard.lastEvent DESC
+    """,
+    )
+    fun recentlyPlayedSongs(limit: Int): Flow<List<Song>>
+
     @Transaction
     @Query("SELECT * FROM event ORDER BY rowId DESC")
     fun events(): Flow<List<EventWithSong>>
@@ -1580,7 +1601,7 @@ interface DatabaseDao {
             playlistEntity.copy(
                 name = playlistItem.title,
                 browseId = playlistItem.id,
-                thumbnailUrl = playlistItem.thumbnail,
+                thumbnailUrl = coverAfterSync(playlistEntity.thumbnailUrl, playlistItem.thumbnail),
                 isEditable = playlistItem.isEditable,
                 remoteSongCount = playlistItem.songCountText?.let { Regex("""\d+""").find(it)?.value?.toIntOrNull() },
                 playEndpointParams = playlistItem.playEndpoint?.params,
@@ -1603,10 +1624,38 @@ interface DatabaseDao {
     fun deleteFormat(id: String)
 
     @Upsert
-    fun upsert(beatInfo: BeatInfoEntity)
+    fun upsert(info: SongMixInfoEntity)
 
-    @Query("SELECT * FROM beat_info WHERE songId = :songId")
-    fun beatInfo(songId: String): BeatInfoEntity?
+    @Query("SELECT * FROM song_mix_info WHERE songId = :songId AND version = :version")
+    fun songMixInfo(songId: String, version: Int): SongMixInfoEntity?
+
+    @Query("SELECT * FROM song_mix_info WHERE version = :version AND songId IN (SELECT songId FROM playlist_song_map WHERE playlistId = :playlistId)")
+    fun playlistMixInfo(playlistId: String, version: Int): Flow<List<SongMixInfoEntity>>
+
+    @Upsert
+    fun upsert(mix: PlaylistMixEntity)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM playlist_mix WHERE playlistId = :playlistId AND enabled = 1)")
+    fun isPlaylistMixOn(playlistId: String): Flow<Boolean>
+
+    /** Mixes made by hand stay saved for when Mix is switched on again. */
+    @Query("UPDATE playlist_mix SET enabled = 0 WHERE enabled = 1")
+    fun turnOffPlaylistMixes()
+
+    @Upsert
+    fun upsert(wave: SongWaveEntity)
+
+    @Query("SELECT * FROM song_wave WHERE songId = :songId AND version = :version")
+    fun songWave(songId: String, version: Int): SongWaveEntity?
+
+    @Upsert
+    fun upsert(mix: PlaylistSongMixEntity)
+
+    @Query("DELETE FROM playlist_song_mix WHERE playlistId = :playlistId AND firstSongId = :first AND secondSongId = :second")
+    fun deleteSongMix(playlistId: String, first: String, second: String)
+
+    @Query("SELECT * FROM playlist_song_mix WHERE playlistId = :playlistId")
+    fun playlistSongMixes(playlistId: String): Flow<List<PlaylistSongMixEntity>>
 
     @Upsert
     fun upsert(song: SongEntity)

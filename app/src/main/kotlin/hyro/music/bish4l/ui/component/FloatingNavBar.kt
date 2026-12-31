@@ -27,6 +27,14 @@ import hyro.music.bish4l.ui.utils.GlassTier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import hyro.music.bish4l.ui.player.FloatingMiniPlayer
 import hyro.music.bish4l.ui.screens.Screens
@@ -56,6 +64,14 @@ import hyro.music.bish4l.ui.utils.LocalPerformanceProfile
  * windows such as phone landscape and tablets; narrower windows are unaffected.
  */
 val FloatingBarMaxWidth = 560.dp
+
+private val MaxTabWidth = 92.dp
+private val IconSize = 24.dp
+private val TabPadding = 8.dp
+private val BarPadding = 4.dp
+private val PartSpacing = 8.dp
+private val LabelSize = 12.sp
+private val LabelHeight = 16.sp
 
 @Composable
 fun AppFloatingNavBar(
@@ -147,68 +163,83 @@ fun AppFloatingNavBar(
             null
         }
 
-    FloatingTabBar(
-        selectedTabKey = selectedTabKey,
-        scrollConnection = scrollConnection,
-        modifier = modifier,
-        tabBarContentModifier = tabBarContentModifier,
-        inlineAccessory = inlineAccessory,
-        expandedAccessory = expandedAccessory,
-        colors = FloatingTabBarDefaults.colors(
-            backgroundColor = Color.Transparent,
-            accessoryBackgroundColor = Color.Transparent,
-        ),
-        // The haze lies flat: a shadow under a translucent fill shows through it.
-        elevations = if (navGlass) {
-            FloatingTabBarDefaults.elevations()
-        } else {
-            FloatingTabBarDefaults.elevations(inlineElevation = 0.dp, expandedElevation = 0.dp)
-        },
-        // The tab content lambdas are captured once per contentKey, so anything they
-        // close over (selection, colors) must be part of the key to avoid stale UI.
-        contentKey = listOf(selectedTabKey, navigationItems, selectedContentColor, unselectedContentColor),
-    ) {
-        tabScreens.forEach { screen ->
-            val isSelected = screen.route == selectedTabKey
-            tab(
-                key = screen.route,
-                title = {
-                    Text(
-                        text = stringResource(screen.titleId),
-                        color = if (isSelected) selectedContentColor else unselectedContentColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                icon = {
-                    Icon(
-                        painter = painterResource(
-                            if (isSelected) screen.iconIdActive else screen.iconIdInactive
-                        ),
-                        contentDescription = stringResource(screen.titleId),
-                        tint = if (isSelected) selectedContentColor else unselectedContentColor,
-                    )
-                },
-                onClick = { onItemClick(screen, isSelected) },
-            )
-        }
+    // Every tab gets the same width, so the names of all of them fit beside the search circle.
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.BottomCenter) {
+        val searchCircle = IconSize + with(LocalDensity.current) { LabelHeight.toDp() } + (TabPadding + BarPadding) * 2
+        val room = maxWidth - BarPadding * 2 - if (searchScreen != null) searchCircle + PartSpacing else 0.dp
+        val tabWidth = (room / tabScreens.size.coerceAtLeast(1)).coerceIn(0.dp, MaxTabWidth)
 
-        searchScreen?.let { screen ->
-            val isSelected = screen.route == selectedTabKey
-            standaloneTab(
-                key = screen.route,
-                icon = {
-                    Icon(
-                        painter = painterResource(
-                            if (isSelected) screen.iconIdActive else screen.iconIdInactive
-                        ),
-                        contentDescription = stringResource(screen.titleId),
-                        tint = if (isSelected) selectedContentColor else unselectedContentColor,
-                    )
-                },
-                onClick = { onItemClick(screen, isSelected) },
-            )
+        FloatingTabBar(
+            selectedTabKey = selectedTabKey,
+            scrollConnection = scrollConnection,
+            tabBarContentModifier = tabBarContentModifier,
+            inlineAccessory = inlineAccessory,
+            expandedAccessory = expandedAccessory,
+            colors = FloatingTabBarDefaults.colors(
+                backgroundColor = Color.Transparent,
+                accessoryBackgroundColor = Color.Transparent,
+                selectedTabColor = adaptiveTextColor.copy(alpha = if (adaptiveTextColor.luminance() > 0.5f) 0.17f else 0.09f),
+            ),
+            // The haze lies flat: a shadow under a translucent fill shows through it.
+            elevations = if (navGlass) {
+                FloatingTabBarDefaults.elevations()
+            } else {
+                FloatingTabBarDefaults.elevations(inlineElevation = 0.dp, expandedElevation = 0.dp)
+            },
+            // The tab content lambdas are captured once per contentKey, so anything they
+            // close over (selection, colors) must be part of the key to avoid stale UI.
+            contentKey = listOf(selectedTabKey, navigationItems, selectedContentColor, unselectedContentColor, tabWidth),
+            sizes = FloatingTabBarDefaults.sizes(
+                tabBarContentPadding = PaddingValues(BarPadding),
+                tabExpandedContentPadding = PaddingValues(vertical = TabPadding),
+                componentSpacing = PartSpacing,
+            ),
+        ) {
+            tabScreens.forEach { screen ->
+                val isSelected = screen.route == selectedTabKey
+                tab(
+                    key = screen.route,
+                    title = {
+                        Text(
+                            text = stringResource(screen.titleId),
+                            color = if (isSelected) selectedContentColor else unselectedContentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            fontSize = LabelSize,
+                            lineHeight = LabelHeight,
+                            modifier = Modifier.width(tabWidth).padding(horizontal = 2.dp),
+                        )
+                    },
+                    icon = {
+                        Icon(
+                            painter = painterResource(
+                                if (isSelected) screen.iconIdActive else screen.iconIdInactive
+                            ),
+                            contentDescription = stringResource(screen.titleId),
+                            tint = if (isSelected) selectedContentColor else unselectedContentColor,
+                        )
+                    },
+                    onClick = { onItemClick(screen, isSelected) },
+                )
+            }
+
+            searchScreen?.let { screen ->
+                val isSelected = screen.route == selectedTabKey
+                standaloneTab(
+                    key = screen.route,
+                    icon = {
+                        Icon(
+                            painter = painterResource(
+                                if (isSelected) screen.iconIdActive else screen.iconIdInactive
+                            ),
+                            contentDescription = stringResource(screen.titleId),
+                            tint = if (isSelected) selectedContentColor else unselectedContentColor,
+                        )
+                    },
+                    onClick = { onItemClick(screen, isSelected) },
+                )
+            }
         }
     }
 }
-

@@ -43,8 +43,22 @@ foreach ($name in $properties.Keys) {
         [void](Invoke-Sql "INSERT INTO ``Property`` (``Property``,``Value``) VALUES ('$name','$($properties[$name])')")
     }
 }
+# A rebuilt installer of the same version has to replace the earlier one. jpackage gives both the same
+# product code, and Windows then refuses with "Another version of this product is already installed".
+# So every build gets a code of its own, and "older versions" includes the same one (512).
+[void](Invoke-Sql "UPDATE ``Property`` SET ``Value``='$([guid]::NewGuid().ToString('B').ToUpper())' WHERE ``Property``='ProductCode'")
+$older = "FROM ``Upgrade`` WHERE ``ActionProperty``='JP_UPGRADABLE_FOUND'"
+$attributes = [int](Get-Com (Invoke-Sql "SELECT ``Attributes`` $older") 'StringData' @([int]1))
+if (-not ($attributes -band 512)) {
+    # Windows doesn't allow changing this column, so the row is written again.
+    $code = Get-Com (Invoke-Sql "SELECT ``UpgradeCode`` $older") 'StringData' @([int]1)
+    $upTo = Get-Com (Invoke-Sql "SELECT ``VersionMax`` $older") 'StringData' @([int]1)
+    [void](Invoke-Sql "DELETE $older")
+    [void](Invoke-Sql "INSERT INTO ``Upgrade`` (``UpgradeCode``,``VersionMax``,``Attributes``,``ActionProperty``) VALUES ('$code','$upTo',$($attributes -bor 512),'JP_UPGRADABLE_FOUND')")
+}
 [void](Invoke-Com $db 'Commit' @())
-if ([int](Get-Step 'RemoveExistingProducts' 'Sequence') -ne $end + 1 -or (Get-Step 'WixRemoveFoldersEx' 'Condition') -ne 'NOT UPGRADINGPRODUCTCODE') {
+if ([int](Get-Step 'RemoveExistingProducts' 'Sequence') -ne $end + 1 -or (Get-Step 'WixRemoveFoldersEx' 'Condition') -ne 'NOT UPGRADINGPRODUCTCODE' -or
+    -not ([int](Get-Com (Invoke-Sql "SELECT ``Attributes`` $older") 'StringData' @([int]1)) -band 512)) {
     throw "The installer's upgrade steps could not be changed."
 }
 Write-Output "The old version is now removed last (step $($end + 1))."

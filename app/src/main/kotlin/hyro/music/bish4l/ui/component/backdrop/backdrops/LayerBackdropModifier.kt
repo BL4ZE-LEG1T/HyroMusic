@@ -12,10 +12,14 @@ package hyro.music.bish4l.ui.component.backdrop.backdrops
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
 import hyro.music.bish4l.ui.component.backdrop.internal.recordLayer
 
@@ -61,9 +65,25 @@ private class LayerBackdropNode(
     var backdrop: LayerBackdrop
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
 
+    private var pageLayer: GraphicsLayer? = null
+
+    // Vendored change: upstream draws the content twice in every frame, once for the screen and
+    // once for the backdrop. It is recorded once here, and both show that recording. What the
+    // backdrop draws besides the content stays out of what is on the screen.
     override fun ContentDrawScope.draw() {
-        drawContent()
-        recordLayer(this@LayerBackdropNode, backdrop.graphicsLayer) { backdrop.onDraw(this@draw) }
+        val page = pageLayer
+        if (page == null || size.width < 1f || size.height < 1f) {
+            drawContent()
+            return
+        }
+        recordLayer(this@LayerBackdropNode, page) { this@draw.drawContent() }
+        drawLayer(page)
+        val recorded = RecordedContentScope(this, page)
+        recordLayer(this@LayerBackdropNode, backdrop.graphicsLayer) { backdrop.onDraw(recorded) }
+    }
+
+    override fun onAttach() {
+        pageLayer = requireGraphicsContext().createGraphicsLayer()
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
@@ -74,5 +94,15 @@ private class LayerBackdropNode(
 
     override fun onDetach() {
         backdrop.layerCoordinates = null
+        pageLayer?.let { requireGraphicsContext().releaseGraphicsLayer(it) }
+        pageLayer = null
     }
+}
+
+/** Draws [page] where the content would be drawn. */
+private class RecordedContentScope(
+    scope: ContentDrawScope,
+    private val page: GraphicsLayer,
+) : ContentDrawScope, DrawScope by scope {
+    override fun drawContent() = drawLayer(page)
 }

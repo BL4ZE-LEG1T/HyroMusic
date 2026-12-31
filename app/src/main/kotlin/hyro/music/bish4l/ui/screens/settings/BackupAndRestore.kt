@@ -19,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +38,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import hyro.music.bish4l.LocalPlayerAwareWindowInsets
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
 import hyro.music.bish4l.db.entities.Song
 import hyro.music.bish4l.ui.component.IconButton
 import hyro.music.bish4l.ui.component.Material3SettingsGroup
@@ -75,6 +76,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 
 enum class BackupSubScreen { MAIN, IMPORT }
+
+@Composable
+private fun BackupSubScreen.title(): String = when (this) {
+    BackupSubScreen.MAIN -> stringResource(R.string.backup_restore)
+    BackupSubScreen.IMPORT -> "Import"
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -156,11 +163,13 @@ fun BackupAndRestore(
         currentScreen = BackupSubScreen.MAIN
     }
 
+    val scrollState = rememberScrollState()
+    LaunchedEffect(currentScreen) { scrollState.scrollTo(0) }
     Crossfade(targetState = currentScreen, label = "BackupSubScreen") { screen ->
         Column(
             Modifier
                 .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal))
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(if (screen == currentScreen) scrollState else rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
             Spacer(
@@ -170,6 +179,7 @@ fun BackupAndRestore(
                     )
                 )
             )
+            SettingsTitle(screen.title())
 
             when (screen) {
                 BackupSubScreen.MAIN -> {
@@ -181,7 +191,7 @@ fun BackupAndRestore(
                             Material3SettingsItem(
                                 title = { Text("Local Backup") },
                                 description = { Text("Create a manual zip backup of your data") },
-                                icon = painterResource(R.drawable.backup),
+                                icon = painterResource(R.drawable.settings_export),
                                 onClick = {
                                     val formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
                                     backupLauncher.launch(
@@ -194,7 +204,7 @@ fun BackupAndRestore(
                             Material3SettingsItem(
                                 title = { Text("Import") },
                                 description = { Text("Restore data from backups or other sources") },
-                                icon = painterResource(R.drawable.restore),
+                                icon = painterResource(R.drawable.settings_history),
                                 onClick = { currentScreen = BackupSubScreen.IMPORT }
                             ),
                             Material3SettingsItem(
@@ -211,25 +221,24 @@ fun BackupAndRestore(
         Spacer(modifier = Modifier.height(16.dp))
 
         Material3SettingsGroup(
-                        title = "Import Data",
                         items = listOf(
                             Material3SettingsItem(
                                 title = { Text("Import from local file") },
-                                icon = painterResource(R.drawable.restore),
+                                icon = painterResource(R.drawable.settings_history),
                                 onClick = {
                                     restoreLauncher.launch(arrayOf("application/octet-stream"))
                                 }
                             ),
                             Material3SettingsItem(
                                 title = { Text("Import 'm3u' Playlist") },
-                                icon = painterResource(R.drawable.playlist_add),
+                                icon = painterResource(R.drawable.settings_playlist_add),
                                 onClick = {
                                     importM3uLauncherOnline.launch(arrayOf("audio/*"))
                                 }
                             ),
                             Material3SettingsItem(
                                 title = { Text("Import 'csv' Playlist") },
-                                icon = painterResource(R.drawable.playlist_add),
+                                icon = painterResource(R.drawable.settings_playlist_add),
                                 onClick = {
                                     importPlaylistFromCsv.launch(arrayOf("text/csv", "text/comma-separated-values", "application/csv", "text/plain"))
                                 }
@@ -242,13 +251,8 @@ fun BackupAndRestore(
         Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom)))
     }
     }
-    val titleRes = when (currentScreen) {
-        BackupSubScreen.MAIN -> stringResource(R.string.backup_restore)
-        BackupSubScreen.IMPORT -> "Import"
-    }
-
     TopAppBar(
-        title = { Text(titleRes) },
+        title = { SettingsBarTitle(currentScreen.title()) { scrollState.value > 120 } },
         navigationIcon = {
             IconButton(
                 onClick = {

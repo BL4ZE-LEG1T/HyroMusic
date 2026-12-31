@@ -17,6 +17,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import java.util.UUID
 
 enum class ThemeMode { DARK, LIGHT }
@@ -94,6 +95,9 @@ class LibraryStore(private val dir: File, private val scope: CoroutineScope) {
 
     val folder: File get() = dir
 
+    /** Pictures of playlists. */
+    val covers = File(dir, "playlist-covers")
+
     fun updateSettings(change: (Settings) -> Settings) {
         settings = change(settings)
         saveSoon()
@@ -150,7 +154,38 @@ class LibraryStore(private val dir: File, private val scope: CoroutineScope) {
 
     fun renamePlaylist(id: String, name: String) = editPlaylist(id) { it.copy(name = name.trim()) }
 
-    fun deletePlaylist(id: String) = updateLibrary { it.copy(playlists = it.playlists.filter { p -> p.id != id }) }
+    fun deletePlaylist(id: String) {
+        updateLibrary { it.copy(playlists = it.playlists.filter { p -> p.id != id }) }
+        tidyCovers()
+    }
+
+    /** Gives a playlist a [picture] of its own, or takes it away. */
+    fun setCover(id: String, picture: ByteArray?) {
+        val name = picture?.let(::keepCover)
+        editPlaylist(id) { it.copy(cover = name) }
+        tidyCovers()
+    }
+
+    /** Writes a picture and returns its name. The same picture always gets the same name. */
+    fun keepCover(picture: ByteArray): String {
+        val name = MessageDigest.getInstance("SHA-256").digest(picture).take(12).joinToString("") { "%02x".format(it) } + ".jpg"
+        covers.mkdirs()
+        val temp = File(covers, "$name.tmp")
+        temp.writeBytes(picture)
+        Files.move(temp.toPath(), File(covers, name).toPath(), StandardCopyOption.REPLACE_EXISTING)
+        return name
+    }
+
+    /** The address of a playlist's own picture, for [ArtLoader]. */
+    fun coverOf(playlist: LocalPlaylist): String? = playlist.cover?.let { ArtLoader.address(File(covers, it)) }
+
+    /** Deletes pictures no playlist uses. */
+    fun tidyCovers() {
+        // A library that couldn't be read was set aside, and still needs its pictures.
+        if (dir.list().orEmpty().any { it.startsWith("library.unreadable") }) return
+        val used = library.playlists.mapNotNullTo(HashSet()) { it.cover }
+        covers.listFiles().orEmpty().forEach { if (it.name !in used) it.delete() }
+    }
 
     /** Returns how many songs were new to the playlist. */
     fun addToPlaylist(id: String, tracks: List<Track>): Int {

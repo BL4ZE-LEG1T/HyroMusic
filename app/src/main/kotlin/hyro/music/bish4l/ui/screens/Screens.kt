@@ -16,9 +16,23 @@ sealed class Screens(
 ) {
     object Home : Screens(
         titleId = R.string.home,
-        iconIdInactive = R.drawable.home_outlined,
-        iconIdActive = R.drawable.home_filled,
+        iconIdInactive = R.drawable.tab_home_outlined,
+        iconIdActive = R.drawable.tab_home_filled,
         route = "home"
+    )
+
+    object Explore : Screens(
+        titleId = R.string.explore,
+        iconIdInactive = R.drawable.tab_explore_outlined,
+        iconIdActive = R.drawable.tab_explore_filled,
+        route = "explore"
+    )
+
+    object Radio : Screens(
+        titleId = R.string.radio,
+        iconIdInactive = R.drawable.tab_radio_outlined,
+        iconIdActive = R.drawable.tab_radio_filled,
+        route = "radio"
     )
 
     object Search : Screens(
@@ -37,12 +51,12 @@ sealed class Screens(
 
     object Library : Screens(
         titleId = R.string.filter_library,
-        iconIdInactive = R.drawable.library_music_outlined,
-        iconIdActive = R.drawable.library_music_filled,
+        iconIdInactive = R.drawable.tab_library_outlined,
+        iconIdActive = R.drawable.tab_library_filled,
         route = "library"
     )
 
     companion object {
-        val MainScreens = listOf(Home, Search, Library)
+        val MainScreens = listOf(Home, Explore, Radio, Library, Search)
     }
 }

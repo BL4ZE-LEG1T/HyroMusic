@@ -360,7 +360,7 @@ fun CardRow(
                     is ArtistItem -> item.thumbnail
                     is Song -> item.album?.thumbnailUrl ?: item.thumbnailUrl
                     is Album -> item.thumbnailUrl
-                    is Playlist -> item.songThumbnails.firstOrNull()
+                    is Playlist -> item.thumbnails.firstOrNull()
                     else -> null
                 }
 

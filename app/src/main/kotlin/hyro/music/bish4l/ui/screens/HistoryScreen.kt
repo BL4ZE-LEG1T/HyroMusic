@@ -242,7 +242,8 @@ fun HistoryScreen(
 
                     itemsIndexed(
                         items = section.songs,
-                        key = { index, it -> "${section.title}_${it.id}_${index}" }
+                        key = { index, it -> "${section.title}_${it.id}_${index}" },
+                        contentType = { _, _ -> "online_song" },
                     ) { index, song ->
                         YouTubeListItem(
                             item = song,
@@ -312,7 +313,8 @@ fun HistoryScreen(
 
                     itemsIndexed(
                         items = dateEvents,
-                        key = { index, event -> "${dateAgo}_${event.event.id}_$index" }
+                        key = { index, event -> "${dateAgo}_${event.event.id}_$index" },
+                        contentType = { _, _ -> "song" },
                     ) { index, event ->
                         val onCheckedChange: (Boolean) -> Unit = {
                             if (it) {

@@ -27,6 +27,18 @@ object HyroIcons {
         ).build()
     }
 
+    /** [grow] makes a shape with much room around it as large as the other icons. [edge] rounds its corners. */
+    private fun phoneIcon(name: String, path: String, grow: Float = 1f, edge: Float = 0f): Lazy<ImageVector> = lazy {
+        val ink = SolidColor(Color.Black)
+        ImageVector.Builder(name, 24.dp, 24.dp, 960f, 960f)
+            .addGroup(scaleX = grow, scaleY = grow, pivotX = 480f, pivotY = 480f)
+            .addPath(
+                pathData = addPathNodes(path), fill = ink, stroke = if (edge > 0) ink else null, strokeLineWidth = edge,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            )
+            .clearGroup().build()
+    }
+
     private const val HeartPath =
         "M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.3 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"
     private const val Speaker = "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"
@@ -41,10 +53,13 @@ object HyroIcons {
     val Minimize by icon("minimize", "M6 12h12")
     val Maximize by icon("maximize", "M7 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z")
     val Restore by icon("restore", "M6 9h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM9 5h9a1 1 0 0 1 1 1v9")
-    val Play by icon("play", "M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2z", true)
-    val Pause by icon("pause", "M7.5 5h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM14.5 5h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z", true)
-    val Next by icon("next", "M5 6v12a.7.7 0 0 0 1.100.6L15 12.600V18a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-1a1 1 0 0 0-1 1v5.400L6.100 5.400A.7.7 0 0 0 5 6z", true)
-    val Previous by icon("previous", "M19 6v12a.7.7 0 0 1-1.100.6L9 12.600V18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v5.400l8.900-6A.7.7 0 0 1 19 6z", true)
+
+    // The same shapes as in the phone's player, drawn on its 960-unit grid.
+    val Play by phoneIcon("play", "M320 687L320 273Q320 256 332 244.5Q344 233 360 233Q365 233 370.5 234.5Q376 236 381 239L707 446Q716 452 720.5 461Q725 470 725 480Q725 490 720.5 499Q716 508 707 514L381 721Q376 724 370.5 725.5Q365 727 360 727Q344 727 332 715.5Q320 704 320 687Z", grow = 1.22f)
+    val Pause by phoneIcon("pause", "M595 720Q562 720 538.5 696.5Q515 673 515 640L515 320Q515 287 538.5 263.5Q562 240 595 240Q628 240 651.5 263.5Q675 287 675 320L675 640Q675 673 651.5 696.5Q628 720 595 720ZM365 720Q332 720 308.5 696.5Q285 673 285 640L285 320Q285 287 308.5 263.5Q332 240 365 240Q398 240 421.5 263.5Q445 287 445 320L445 640Q445 673 421.5 696.5Q398 720 365 720Z", grow = 1.22f)
+    val Next by phoneIcon("next", "M85.93 732.51L85.93 227.49L455.49 480ZM505.18 732.51L505.18 227.49L874.74 480Z", edge = 60f)
+    val Previous by phoneIcon("previous", "M872.74 732.51L503.18 480L872.74 227.49ZM456.82 732.51L87.26 480L456.82 227.49Z", edge = 60f)
+
     val Shuffle by icon("shuffle", "M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.800 0 3-1.300 4-3M13.500 9.500c1-1.500 2.200-2.500 4-2.500H21M18.500 4.500L21 7l-2.500 2.500M18.500 14.500L21 17l-2.500 2.500")
     private const val RepeatPath = "M4 12V9a3 3 0 0 1 3-3h12M16.500 3.500L19 6l-2.500 2.500M20 12v3a3 3 0 0 1-3 3H5M7.500 20.500L5 18l2.500-2.500"
     val Repeat by icon("repeat", RepeatPath)
@@ -55,6 +70,7 @@ object HyroIcons {
     val Queue by icon("queue", "M4 6h16M4 11h16M4 16h9")
     val New by icon("new", "M5 5h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 9.500h8M8 13.500h5")
     val Download by icon("download", "M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19.500h14")
+    val Downloaded by icon("downloaded", circle(12, 12, 8.5) + "M12 7.500v8M8.700 12.300L12 15.600l3.300-3.300")
     val Forward by icon("forward", "M9.500 6l6 6-6 6")
     val Volume by icon("volume", Speaker + "M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11")
     val Muted by icon("muted", Speaker + "M16 9.500l5 5M21 9.500l-5 5")

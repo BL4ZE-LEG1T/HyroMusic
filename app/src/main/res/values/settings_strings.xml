@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="advanced_settings">Advanced</string>
+    <string name="advanced_updates">App updates</string>
+    <string name="star_title">Enjoying Hyro Music?</string>
+    <string name="star_text">Give it a star on GitHub. It\'s free and helps others find the app.</string>
+    <string name="star_action">Star on GitHub</string>
     <string name="advanced_settings_desc">Extras most people never need</string>
     <string name="advanced_appearance">Appearance and lyrics extras</string>
     <string name="advanced_appearance_desc">Gestures, lyrics effects, auto playlists</string>
@@ -17,4 +21,10 @@
     <string name="battery_step_again_title">Turn it on anyway?</string>
     <string name="battery_step_again_text">Hyro\'s battery usage isn\'t set to Unrestricted yet. A high refresh rate still works, but your phone may slow it down to save power.</string>
     <string name="battery_step_anyway">Turn on</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_empty">No settings found for “%1$s”</string>
+    <string name="settings_account_desc">Account and connected apps</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_connect_pc">Connect to PC</string>
 </resources>

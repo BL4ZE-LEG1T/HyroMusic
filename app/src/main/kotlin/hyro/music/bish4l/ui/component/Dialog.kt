@@ -114,6 +114,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -572,11 +573,13 @@ private const val PAGE_CAPTURE_MAX_FRAMES = 6
 fun FrostedPopup(
     anchor: Rect?,
     onDismiss: () -> Unit,
+    widthFraction: Float = 0.82f,
+    maxWidth: Dp = 380.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val hazeState = LocalHazeState.current
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val cardWidth = (configuration.screenWidthDp.dp * 0.82f).coerceIn(280.dp, 380.dp)
+    val cardWidth = (configuration.screenWidthDp.dp * widthFraction).coerceIn(280.dp, maxWidth)
     val scope = rememberCoroutineScope()
     val shown = remember { Animatable(0f) }
     var closing by remember { mutableStateOf(false) }

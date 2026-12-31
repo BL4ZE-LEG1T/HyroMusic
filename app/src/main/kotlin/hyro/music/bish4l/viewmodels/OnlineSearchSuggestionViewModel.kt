@@ -106,7 +106,7 @@ constructor(
                                 SearchSuggestionViewState(
                                     history = history,
                                     suggestions =
-                                    remoteSuggestions
+                                    remoteSuggestions.distinct()
                                         .filter { suggestionQuery ->
                                             history.none { it.query.equals(suggestionQuery, ignoreCase = true) }
                                         },

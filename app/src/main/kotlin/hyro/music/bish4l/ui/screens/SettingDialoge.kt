@@ -30,7 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,11 +42,9 @@ import hyro.music.bish4l.BuildConfig
 import hyro.music.bish4l.R
 import hyro.music.bish4l.constants.AccountEmailKey
 import hyro.music.bish4l.constants.InnerTubeCookieKey
-import hyro.music.bish4l.constants.PRIVACY_POLICY_URL
 import hyro.music.bish4l.constants.SpotifyAccessTokenKey
 import hyro.music.bish4l.constants.SpotifyAccountNameKey
 import hyro.music.bish4l.constants.SpotifySpDcKey
-import hyro.music.bish4l.constants.TERMS_OF_SERVICE_URL
 import hyro.music.bish4l.ui.component.FrostedPopup
 import hyro.music.bish4l.utils.rememberPreference
 import hyro.music.bish4l.viewmodels.HomeViewModel
@@ -59,7 +56,6 @@ fun SettingDialoge(
     homeViewModel: HomeViewModel,
     anchor: Rect? = null,
 ) {
-    val uriHandler = LocalUriHandler.current
     val (innerTubeCookie, _) = rememberPreference(InnerTubeCookieKey, "")
     val isLoggedIn = remember(innerTubeCookie) {
         innerTubeCookie.isNotEmpty() && "SAPISID" in parseCookieString(innerTubeCookie)
@@ -153,41 +149,6 @@ fun SettingDialoge(
                     onNavigate("settings/about")
                 },
             )
-
-            FrostedSectionDivider()
-
-            val footerColor = Color.White.copy(alpha = 0.72f)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = "Privacy Policy",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = footerColor,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable { uriHandler.openUri(PRIVACY_POLICY_URL) }
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                )
-                Text(
-                    text = " • ",
-                    color = footerColor,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    text = "Terms of Service",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = footerColor,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable { uriHandler.openUri(TERMS_OF_SERVICE_URL) }
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                )
-            }
         }
     }
 }

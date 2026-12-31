@@ -136,6 +136,8 @@ import hyro.music.bish4l.utils.makeTimeString
 import hyro.music.bish4l.utils.rememberEnumPreference
 import hyro.music.bish4l.utils.rememberPreference
 import hyro.music.bish4l.utils.reportException
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -147,6 +149,15 @@ import kotlin.math.roundToInt
 const val ActiveBoxAlpha = 0.6f
 
 val LocalSwipeToSongEnabled = compositionLocalOf<Boolean?> { null }
+
+/** Right from the first moment, and only built again when the state changes, not with every step of a download. */
+@Composable
+private fun downloadStateOf(songId: String): Int? {
+    val downloads = LocalDownloadUtil.current.downloads
+    val states = remember(downloads, songId) { downloads.map { it[songId]?.state }.distinctUntilChanged() }
+    val state by states.collectAsState(remember(states) { downloads.value[songId]?.state })
+    return state
+}
 val LocalCropAlbumArt = compositionLocalOf<Boolean?> { null }
 
 @Composable
@@ -418,9 +429,7 @@ fun SongListItem(
             Icon.Library()
         }
         if (showDownloadIcon) {
-            val download by LocalDownloadUtil.current.getDownload(song.id)
-                .collectAsState(initial = null)
-            Icon.Download(download?.state)
+            Icon.Download(downloadStateOf(song.id))
         }
     },
     isSelected: Boolean = false,
@@ -469,7 +478,7 @@ fun SongListItem(
 
     if (isSwipeable && swipeEnabled) {
         SwipeToSongBox(
-            mediaItem = song.toMediaItem(),
+            mediaItem = remember(song) { song.toMediaItem() },
             modifier = Modifier.fillMaxWidth()
         ) {
             content()
@@ -494,8 +503,7 @@ fun SongGridItem(
             Icon.Library()
         }
         if (showDownloadIcon) {
-            val download by LocalDownloadUtil.current.getDownload(song.id).collectAsState(initial = null)
-            Icon.Download(download?.state)
+            Icon.Download(downloadStateOf(song.id))
         }
     },
     isActive: Boolean = false,
@@ -1082,8 +1090,7 @@ fun YouTubeListItem(
         if (item.explicit) Icon.Explicit()
         
         if (item is SongItem) {
-            val download by LocalDownloadUtil.current.getDownload(item.id).collectAsState(null)
-            Icon.Download(download?.state)
+            Icon.Download(downloadStateOf(item.id))
         }
     },
     shape: Shape = RectangleShape,
@@ -1166,8 +1173,7 @@ fun YouTubeGridItem(
         if (item.explicit) Icon.Explicit()
         
         if (item is SongItem) {
-            val download by LocalDownloadUtil.current.getDownload(item.id).collectAsState(null)
-            Icon.Download(download?.state)
+            Icon.Download(downloadStateOf(item.id))
         }
     },
     thumbnailRatio: Float = cardRatio(item),

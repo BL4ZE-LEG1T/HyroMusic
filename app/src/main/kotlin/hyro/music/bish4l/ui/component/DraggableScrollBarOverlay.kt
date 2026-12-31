@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -33,9 +34,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
+
+/** How far down the thumb is, from 0 to [range]. */
+internal fun thumbPosition(firstVisible: Int, visible: Int, total: Int, range: Float): Float {
+    val last = max(1, total - visible)
+    return if (visible == 0 || range <= 0f) 0f else (firstVisible.coerceAtLeast(0).toFloat() / last).coerceAtMost(1f) * range
+}
 
 @Composable
 fun DraggableScrollbar(
@@ -57,7 +65,6 @@ fun DraggableScrollbar(
     var lastScrollTime by remember { mutableLongStateOf(0L) }
     var smoothedY by remember { mutableFloatStateOf(0f) }
     var smoothedThumbY by remember { mutableFloatStateOf(0f) }
-    var lastThumbPosition by remember { mutableFloatStateOf(0f) }
     val animatedThumbY = remember { Animatable(0f) }
 
     val isUserScrolling by remember(scrollState) {
@@ -161,37 +168,22 @@ fun DraggableScrollbar(
         val viewportHeight = with(density) { this@BoxWithConstraints.maxHeight.toPx() }
         val constThumbHeight = with(density) { thumbHeight.toPx() }
 
-        val targetThumbY by remember {
+        // Only calculated, nothing kept: it is also asked for where nothing may be written.
+        val targetThumbY by remember(scrollState, viewportHeight, constThumbHeight, headerItems) {
             derivedStateOf {
                 val layoutInfo = scrollState.layoutInfo
-                val visibleItems = layoutInfo.visibleItemsInfo
-                if (visibleItems.isEmpty()) return@derivedStateOf lastThumbPosition
-
-                val totalContentItems = layoutInfo.totalItemsCount - headerItems
-                val maxScrollIndex = max(1, totalContentItems - visibleItems.size)
-                if (maxScrollIndex <= minScrollRangeForDrag) return@derivedStateOf lastThumbPosition
-
-                val rawIndex = (scrollState.firstVisibleItemIndex - headerItems).coerceAtLeast(0)
-
-                val scrollProgress = if (totalContentItems < 30) {
-
-                    val currentProgress = rawIndex.toFloat() / maxScrollIndex
-                    val smoothingFactor = 0.2f
-                    val previousProgress = lastThumbPosition / (viewportHeight - constThumbHeight)
-                    previousProgress * (1f - smoothingFactor) + currentProgress * smoothingFactor
-                } else {
-                    rawIndex.toFloat() / maxScrollIndex
-                }
-
-                val maxThumbY = viewportHeight - constThumbHeight
-                val newPosition = (scrollProgress * maxThumbY).coerceIn(0f, maxThumbY)
-
-                lastThumbPosition = newPosition
-                newPosition
+                thumbPosition(
+                    firstVisible = scrollState.firstVisibleItemIndex - headerItems,
+                    visible = layoutInfo.visibleItemsInfo.size,
+                    total = layoutInfo.totalItemsCount - headerItems,
+                    range = viewportHeight - constThumbHeight,
+                )
             }
         }
 
-        LaunchedEffect(targetThumbY, isDragging, isUserScrolling, smoothedThumbY) {
+        // Watched here and not while building: otherwise the bar is built again for every song that goes by.
+        LaunchedEffect(scrollState, viewportHeight, constThumbHeight) {
+            snapshotFlow { listOf(targetThumbY, isDragging, isUserScrolling, smoothedThumbY) }.collectLatest {
             val layoutInfo = scrollState.layoutInfo
             val totalContentItems = layoutInfo.totalItemsCount - headerItems
             
@@ -221,6 +213,7 @@ fun DraggableScrollbar(
                         )
                     )
                 }
+            }
             }
         }
 

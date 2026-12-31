@@ -1,5 +1,6 @@
 package hyro.music.desktop.ui
 
+import androidx.compose.ui.graphics.ImageBitmap
 import hyro.music.desktop.together.TogetherSession
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,6 +37,7 @@ import hyro.music.desktop.data.SearchTab
 import hyro.music.desktop.data.Section
 import hyro.music.desktop.data.Track
 import hyro.music.desktop.data.songCount
+import hyro.music.desktop.download.Downloads
 import com.music.innertube.video.MusicVideoMode
 import hyro.music.desktop.player.PlayerController
 import hyro.music.desktop.player.video.SongVersions
@@ -66,6 +68,7 @@ sealed interface Route {
     data object Albums : Route
     data object Songs : Route
     data object Downloaded : Route
+    data class DownloadedList(val id: String) : Route
     data object Settings : Route
     data object Together : Route
     data object Liked : Route
@@ -121,7 +124,10 @@ sealed interface Dialog {
     data class NewPlaylist(val tracks: List<Track> = emptyList()) : Dialog
     data class Rename(val id: String, val name: String) : Dialog
     data class Delete(val id: String, val name: String, val inAccount: Boolean) : Dialog
+    class CropCover(val playlistId: String, val picture: ImageBitmap) : Dialog
     data class AddToPlaylist(val tracks: List<Track>) : Dialog
+    /** [name] is null for every download. [item] is the album or playlist that goes with its songs. */
+    data class RemoveDownloads(val name: String?, val ids: Set<String>, val item: Collection? = null) : Dialog
     data object SignOut : Dialog
     data object Phone : Dialog
     data object TogetherBeta : Dialog
@@ -157,6 +163,8 @@ class AppState(
     val video: VideoController? = null,
     /** Converting songs to their video and back; null where the app is put together without it. */
     val versions: SongVersions? = null,
+    /** Songs kept on this PC; null where the app is put together without them. */
+    val downloads: Downloads? = null,
 ) {
     val nav = Navigator()
     var menu by mutableStateOf<OpenMenu?>(null)
@@ -183,6 +191,9 @@ class AppState(
     val pillShown: Boolean get() = player.current != null && !pill.closed
 
     var expanded by mutableStateOf(false)
+
+    /** Nobody sees a minimized window, so nothing in it has to move. */
+    var minimized by mutableStateOf(false)
 
     /** Now Playing or the full-screen video hide everything behind them, which then isn't drawn. */
     var nowPlayingCovers by mutableStateOf(false)
@@ -315,6 +326,15 @@ class AppState(
         }
     }
 
+    /** Like [withTracks], with every song of a long playlist. */
+    fun withAllTracks(item: Collection, use: (List<Track>) -> Unit) {
+        scope.launch {
+            repo.allTracksOf(item)
+                .onSuccess { if (it.isEmpty()) say("No songs found in ${item.title}") else use(it) }
+                .onFailure { say("Couldn't load ${item.title}. Check your connection.") }
+        }
+    }
+
     fun play(item: Media) = when (item) {
         is Track -> player.play(listOf(item))
         is Collection -> withTracks(item) { player.play(it) }
@@ -367,7 +387,7 @@ class AppState(
             if (store.isLiked(item.id)) MenuEntry("Remove from liked songs", HyroIcons.HeartFilled) { toggleLike(item) }
             else MenuEntry("Like", HyroIcons.Heart) { toggleLike(item) },
             MenuEntry("Add to playlist", HyroIcons.Library) { dialog = Dialog.AddToPlaylist(listOf(item)) },
-        ) + versionMenu(this, scope, item) + extra + listOfNotNull(
+        ) + downloadMenu(item) + versionMenu(this, scope, item) + extra + listOfNotNull(
             item.artists.firstOrNull { it.id != null }
                 ?.let { a -> MenuEntry("Go to artist", HyroIcons.Person) { go(Route.Artist(a.id!!)) } },
             item.albumId?.let { id -> MenuEntry("Go to album", HyroIcons.Album) { go(Route.Album(id)) } },
@@ -387,6 +407,7 @@ class AppState(
             MenuEntry("Open", HyroIcons.Album) { open(item) },
             if (store.isSaved(item.id)) MenuEntry("Remove from library", HyroIcons.Check) { toggleSaved(item) }
             else MenuEntry("Save to library", HyroIcons.Library) { toggleSaved(item) },
+        ) + downloadMenu(item) + listOf(
             MenuEntry("Copy link", HyroIcons.Link) {
                 copyLink(
                     when (item.kind) {

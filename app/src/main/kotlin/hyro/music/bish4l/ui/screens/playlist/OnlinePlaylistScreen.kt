@@ -247,7 +247,7 @@ fun OnlinePlaylistScreen(
                             }
                         }
 
-                        itemsIndexed(filteredSongs) { index, (_, songItem) ->
+                        itemsIndexed(filteredSongs, contentType = { _, _ -> "song" }) { index, (_, songItem) ->
                             val onCheckedChange: (Boolean) -> Unit = {
                                 if (it) {
                                     selection.add(songItem.id)

@@ -12,6 +12,7 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.music.innertube.YouTube
+import com.music.innertube.isRefusedByYouTube
 import com.music.innertube.models.ArtistItem
 import com.music.innertube.utils.parseCookieString
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,6 +25,7 @@ import hyro.music.bish4l.constants.SelectedArtistsKey
 import hyro.music.bish4l.constants.SelectedLanguagesKey
 import hyro.music.bish4l.ui.utils.resize
 import hyro.music.bish4l.utils.dataStore
+import hyro.music.bish4l.utils.onPictureLane
 import hyro.music.bish4l.utils.reportException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -235,6 +237,7 @@ object ArtistImageLoader {
             .build()
 
         return ImageLoader.Builder(context)
+            .onPictureLane()
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = okHttpClient))
             }
@@ -267,9 +270,20 @@ object ArtistPickerCache {
         return seedSemaphore.withPermit {
             seedArtists[key]?.let { return@withPermit it }
 
+            // Suggestions know the artists too. YouTube refuses searches for a while after a few dozen,
+            // and the picker alone would use those up before Home and the listener get to search.
+            val suggested = YouTube.searchSuggestions(name).getOrNull()?.recommendedItems?.filterIsInstance<ArtistItem>().orEmpty()
+            (suggested.firstOrNull { normalizeArtistName(it.title) == key })?.let { artist ->
+                seedArtists[key] = artist
+                return@withPermit artist
+            }
+
             for (attempt in 0 until 3) {
                 val result = YouTube.search(name, YouTube.SearchFilter.FILTER_ARTIST)
                 result.onFailure(::reportException)
+                if (result.exceptionOrNull()?.isRefusedByYouTube() == true) {
+                    return@withPermit suggested.firstOrNull()?.also { seedArtists[key] = it }
+                }
                 val items = result.getOrNull()?.items?.filterIsInstance<ArtistItem>().orEmpty()
                 if (items.isNotEmpty()) {
                     items.forEach { item ->

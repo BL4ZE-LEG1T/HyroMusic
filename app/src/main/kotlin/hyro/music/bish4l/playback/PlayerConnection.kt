@@ -185,6 +185,7 @@ class PlayerConnection(
     val isCrossfading: kotlinx.coroutines.flow.StateFlow<Boolean> = service.isCrossfading
     val isAutomixing: kotlinx.coroutines.flow.StateFlow<Boolean> = service.isAutomixing
     val automixDebugInfo: kotlinx.coroutines.flow.StateFlow<MusicService.AutomixDebugInfo?> = service.automixDebugInfo
+    val mixOutlook: kotlinx.coroutines.flow.StateFlow<MixOutlook> = service.mixOutlook
 
     
     interface RoomController {

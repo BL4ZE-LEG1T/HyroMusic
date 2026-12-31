@@ -56,29 +56,34 @@ private fun unitOf(size: Size) = maxOf(size.height / 2.1667f, size.width / 2)
 @Composable
 internal fun ChromeBackground(position: () -> Float, modifier: Modifier = Modifier) {
     val profile = LocalPerformanceProfile.current
-    val live = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && profile.allowLiveShaders && !profile.isLowEnd
-    val shader = remember(live) {
-        if (live) runCatching { RuntimeShader(CHROME) }.onFailure { Timber.w(it, "Onboarding art") }.getOrNull() else null
-    }
-    if (shader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        LiveChrome(shader, position, modifier)
-    } else {
-        val picture = ImageBitmap.imageResource(R.drawable.onboarding_chrome)
-        Canvas(modifier.fillMaxSize()) {
-            // 480 px to a unit. The first step is one unit in, and each next one 0.58 further.
-            val scale = unitOf(size) / 480f
-            drawImage(
-                picture,
-                dstOffset = IntOffset(
-                    (size.width / 2 - (1 + position() * 0.58f) * 480 * scale).roundToInt(),
-                    ((size.height - picture.height * scale) / 2).roundToInt(),
-                ),
-                dstSize = IntSize((picture.width * scale).roundToInt(), (picture.height * scale).roundToInt()),
-                filterQuality = FilterQuality.Medium,
-            )
+    // Every RuntimeShader value stays inside this check. The class is missing below Android 13, and even reading
+    // it back from remember outside the check names the class, which crashes there (NoClassDefFoundError).
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && profile.allowLiveShaders && !profile.isLowEnd) {
+        val shader = remember { chromeShaderOrNull() }
+        if (shader != null) {
+            LiveChrome(shader, position, modifier)
+            return
         }
     }
+    val picture = ImageBitmap.imageResource(R.drawable.onboarding_chrome)
+    Canvas(modifier.fillMaxSize()) {
+        // 480 px to a unit. The first step is one unit in, and each next one 0.58 further.
+        val scale = unitOf(size) / 480f
+        drawImage(
+            picture,
+            dstOffset = IntOffset(
+                (size.width / 2 - (1 + position() * 0.58f) * 480 * scale).roundToInt(),
+                ((size.height - picture.height * scale) / 2).roundToInt(),
+            ),
+            dstSize = IntSize((picture.width * scale).roundToInt(), (picture.height * scale).roundToInt()),
+            filterQuality = FilterQuality.Medium,
+        )
+    }
 }
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun chromeShaderOrNull(): RuntimeShader? =
+    runCatching { RuntimeShader(CHROME) }.onFailure { Timber.w(it, "Onboarding art") }.getOrNull()
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable

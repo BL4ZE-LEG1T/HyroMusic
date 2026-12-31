@@ -23,13 +23,23 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.pageInk
+import hyro.music.bish4l.ui.component.frosted
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import hyro.music.bish4l.ui.component.SlidingSelector
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
+import hyro.music.bish4l.ui.component.SettingsSwitch
 import hyro.music.bish4l.eq.data.SavedEQProfile
 import hyro.music.bish4l.ui.component.Material3SettingsGroup
 import hyro.music.bish4l.ui.component.Material3SettingsItem
@@ -47,10 +57,11 @@ fun AxionEqScreen(
     val bandGains by viewModel.bandGains.collectAsState()
     val mode by viewModel.mode.collectAsState()
 
+    val scrollState = rememberScrollState()
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.echo_equalizer)) },
+                title = { SettingsBarTitle(stringResource(R.string.echo_equalizer)) { scrollState.value > 120 } },
                 navigationIcon = {
                     hyro.music.bish4l.ui.component.IconButton(
                         onClick = onBackClick,
@@ -68,30 +79,22 @@ fun AxionEqScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(innerPadding)
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            SettingsTitle(stringResource(R.string.echo_equalizer))
             Material3SettingsGroup(
                 items = listOf(
                     Material3SettingsItem(
-                        icon = androidx.compose.ui.res.painterResource(R.drawable.equalizer),
+                        icon = androidx.compose.ui.res.painterResource(R.drawable.settings_equalizer),
                         title = { Text(stringResource(R.string.eq_enable_title)) },
                         description = { Text(stringResource(R.string.eq_enable_summary)) },
                         trailingContent = {
-                            Switch(
+                            SettingsSwitch(
                                 checked = enabled,
                                 onCheckedChange = { viewModel.setEnabled(it) },
-                                thumbContent = {
-                                    Icon(
-                                        painter = androidx.compose.ui.res.painterResource(
-                                            id = if (enabled) R.drawable.check else R.drawable.close
-                                        ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
                             )
                         },
                         onClick = { viewModel.setEnabled(!enabled) }
@@ -99,27 +102,12 @@ fun AxionEqScreen(
                 )
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-            ) {
-                ToggleButton(
-                    checked = mode == 0,
-                    onCheckedChange = { viewModel.setMode(0) },
-                    modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                ) {
-                    Text(stringResource(R.string.eq_simple))
-                }
-                ToggleButton(
-                    checked = mode == 1,
-                    onCheckedChange = { viewModel.setMode(1) },
-                    modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                ) {
-                    Text(stringResource(R.string.eq_advanced))
-                }
-            }
+            SlidingSelector(
+                options = listOf(stringResource(R.string.eq_simple), stringResource(R.string.eq_advanced)),
+                selected = if (mode == 0) 0 else 1,
+                onSelect = viewModel::setMode,
+                frosted = true,
+            )
 
             AnimatedContent(
                 targetState = mode,
@@ -332,7 +320,7 @@ private fun PresetSection(
     onEditClick: (() -> Unit)? = null
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (title.isNotEmpty()) {
@@ -343,9 +331,9 @@ private fun PresetSection(
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = pageInk.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(start = 8.dp)
                 )
                 
                 if (onEditClick != null && enabled) {
@@ -366,7 +354,7 @@ private fun PresetSection(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             presets.forEachIndexed { index, (nameRes, bands) ->
                 val name = presetNames?.getOrNull(index) ?: stringResource(nameRes)
@@ -375,22 +363,23 @@ private fun PresetSection(
                     bandGains.zip(bands).all { (g, b) -> abs(g - b) < 10f }
                 }
 
-                ToggleButton(
-                    checked = isSelected,
-                    onCheckedChange = { if (enabled) viewModel.setBandsGains(bands) },
-                    enabled = enabled,
-                    shapes = when {
-                        presets.size == 1 || index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        index == presets.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                    modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                    contentPadding = PaddingValues(horizontal = 4.dp)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .alpha(if (enabled) 1f else 0.4f)
+                        .height(40.dp)
+                        .frosted(CircleShape)
+                        .then(if (isSelected) Modifier.background(pageInk) else Modifier)
+                        .selectable(selected = isSelected, enabled = enabled, role = Role.RadioButton) { viewModel.setBandsGains(bands) }
+                        .padding(horizontal = 6.dp),
                 ) {
                     Text(
                         text = name,
                         style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1
+                        color = if (isSelected) MaterialTheme.colorScheme.surface else pageInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -492,8 +481,7 @@ private fun AdvancedEqMode(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.extraLarge)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .frosted(RoundedCornerShape(24.dp))
                 .padding(vertical = 16.dp)
         ) {
             Row(

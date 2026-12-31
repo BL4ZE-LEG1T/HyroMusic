@@ -21,7 +21,10 @@ object StreamUrlCache {
     private const val SAFETY_MARGIN_MS = 10 * 60 * 1000L // 10 minutes safety margin
     private const val CACHE_FILE_NAME = "stream_url_cache.json"
 
+    private const val REFUSED_AGAIN_MS = 60 * 1000L
+
     private val memoryCache = ConcurrentHashMap<String, StreamCacheEntry>()
+    private val refusedAt = ConcurrentHashMap<String, Long>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var cacheDir: File? = null
     private var isDiskLoaded = false
@@ -145,6 +148,20 @@ object StreamUrlCache {
             }
         }
         persistToDisk()
+    }
+
+    /**
+     * YouTube doesn't accept the link of [videoId] any more, so it is dropped. False when that happened
+     * just before, too: the new link was refused as well, and another one won't help, unless it comes
+     * from an [otherSource].
+     */
+    @Synchronized
+    fun refused(videoId: String, now: Long = System.currentTimeMillis(), otherSource: Boolean = false): Boolean {
+        val before = refusedAt[videoId]
+        if (!otherSource && before != null && now - before < REFUSED_AGAIN_MS) return false
+        refusedAt[videoId] = now
+        remove(videoId)
+        return true
     }
 
     fun clear() {

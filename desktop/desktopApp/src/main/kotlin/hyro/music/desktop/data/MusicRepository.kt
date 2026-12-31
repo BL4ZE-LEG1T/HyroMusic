@@ -242,4 +242,18 @@ class MusicRepository {
         Kind.PLAYLIST -> playlist(item.id).map { it.tracks }
         Kind.ARTIST -> artist(item.id).map { it.songs }
     }
+
+    /** Also the songs of a long playlist that its page only loads while scrolling. Fails when the connection drops halfway. */
+    suspend fun allTracksOf(item: Collection): Result<List<Track>> {
+        if (item.kind != Kind.PLAYLIST) return tracksOf(item)
+        var details = playlist(item.id).getOrElse { return Result.failure(it) }
+        while (true) {
+            val more = details.continuation ?: break
+            val next = call { YouTube.playlistContinuation(more) }.getOrElse { if (it is IOException) return Result.failure(it) else null } ?: break
+            val tracks = (details.tracks + next.songs.map { it.toTrack() }).distinctBy { it.id }
+            val grew = tracks.size > details.tracks.size
+            details = keep("playlist/${item.id}", details.copy(tracks = tracks, continuation = next.continuation.takeIf { grew }))
+        }
+        return Result.success(details.tracks)
+    }
 }

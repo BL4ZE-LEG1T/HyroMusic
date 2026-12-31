@@ -53,7 +53,9 @@ All files are on the **[Releases page](https://github.com/BL4ZE-LEG1T/HyroMusic/
 
 - **No ads**, and playback goes on in the background or with the screen off.
 - **Music videos**: switch a song between audio and video, with full screen and a quality choice.
-- **Downloads** for listening without internet, on Android.
+- **Downloads** for listening without internet.
+- **Automix (beta)**: songs blend into each other like a DJ set, on Android.
+- **Mix editor**: set the volume, tone and filter of every change of song in your playlist, on Android.
 - **Crossfade, equaliser and sleep timer**, on Android.
 - **Listen Together (beta)**: hear the same song at the same moment with up to 5 people, on phones and PCs.
 
@@ -75,6 +77,7 @@ All files are on the **[Releases page](https://github.com/BL4ZE-LEG1T/HyroMusic/
 
 - **Your YouTube Music library**: liked songs and playlists, once you log in. You can also use Hyro without an account.
 - **Listen Now**: picks based on what you play, with your own YouTube Music rows when you are logged in.
+- **Explore and Radio**: two pages for finding new music, on Android.
 - **Song recognition**: find out what is playing around you, also from the quick settings tile, on Android.
 - **Listening stats** by week, month, year and all time, on Android.
 

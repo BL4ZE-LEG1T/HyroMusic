@@ -25,7 +25,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -56,6 +55,9 @@ import android.content.Intent
 import hyro.music.bish4l.viewmodels.AccountSettingsViewModel
 import hyro.music.bish4l.viewmodels.HomeViewModel
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
+import hyro.music.bish4l.ui.component.SettingsSwitch
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AccountSettingsScreen(
@@ -93,10 +95,9 @@ fun AccountSettingsScreen(
     var showListenBrainzTokenEditor by remember { mutableStateOf(false) }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.account)) },
+                title = { SettingsBarTitle(stringResource(R.string.account)) { scrollState.value > 120 } },
                 navigationIcon = {
                     IconButton(
                         onClick = navController::navigateUp,
@@ -108,7 +109,6 @@ fun AccountSettingsScreen(
                         )
                     }
                 },
-                scrollBehavior = scrollBehavior
             )
         }
     ) { padding ->
@@ -121,8 +121,7 @@ fun AccountSettingsScreen(
                 .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp)
         ) {
-
-        Spacer(modifier = Modifier.height(16.dp))
+        SettingsTitle(stringResource(R.string.account), bottom = 20.dp)
 
         val savedAccounts = try { Json.decodeFromString<List<AccountData>>(savedAccountsJson) } catch (e: Exception) { emptyList() }
         
@@ -158,7 +157,7 @@ fun AccountSettingsScreen(
                 title = "Switch Accounts",
                 items = savedAccounts.map { account ->
                     Material3SettingsItem(
-                        icon = if (account.avatarUrl.isNotBlank()) null else painterResource(R.drawable.login),
+                        icon = if (account.avatarUrl.isNotBlank()) null else painterResource(R.drawable.settings_login),
                         title = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (account.avatarUrl.isNotBlank()) {
@@ -224,7 +223,7 @@ fun AccountSettingsScreen(
                     )
                 } + listOf(
                     Material3SettingsItem(
-                        icon = painterResource(R.drawable.add),
+                        icon = painterResource(R.drawable.settings_add),
                         title = { Text("Add another account") },
                         onClick = { navController.navigate("login") }
                     )
@@ -237,7 +236,7 @@ fun AccountSettingsScreen(
                 title = "Accounts",
                 items = listOf(
                     Material3SettingsItem(
-                        icon = if (isLoggedIn && !accountImageUrl.isNullOrBlank()) null else painterResource(R.drawable.login),
+                        icon = if (isLoggedIn && !accountImageUrl.isNullOrBlank()) null else painterResource(R.drawable.settings_login),
                         title = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (isLoggedIn && !accountImageUrl.isNullOrBlank()) {
@@ -274,7 +273,7 @@ fun AccountSettingsScreen(
                 ) + if (isLoggedIn) {
                     listOf(
                         Material3SettingsItem(
-                            icon = painterResource(R.drawable.add),
+                            icon = painterResource(R.drawable.settings_add),
                             title = { Text("Add another account") },
                             onClick = { navController.navigate("login") }
                         )
@@ -285,19 +284,21 @@ fun AccountSettingsScreen(
         }
 
 
-        // Logging in on a computer by scanning its QR code. The token below stays until this is proven.
-        if (isLoggedIn) {
+        // Logging in on a computer by scanning its QR code. Also there without an account, so it can be
+        // found; the next page then asks to log in first.
             Material3SettingsGroup(scrollState = scrollState,
                 title = stringResource(R.string.link_desktop_group),
                 items = listOf(
                     Material3SettingsItem(
-                        icon = painterResource(R.drawable.link),
+                        isHighlighted = (highlightKey == stringResource(R.string.link_desktop_entry)),
+                        icon = painterResource(R.drawable.settings_scan),
                         title = { Text(stringResource(R.string.link_desktop_entry)) },
                         description = { Text(stringResource(R.string.link_desktop_entry_desc)) },
                         onClick = { navController.navigate("settings/account/link") }
                     ),
                     Material3SettingsItem(
-                        icon = painterResource(R.drawable.devices),
+                        isHighlighted = (highlightKey == stringResource(R.string.linked_devices)),
+                        icon = painterResource(R.drawable.settings_devices),
                         title = { Text(stringResource(R.string.linked_devices)) },
                         description = { Text(stringResource(R.string.linked_devices_desc)) },
                         onClick = { navController.navigate("settings/account/devices") }
@@ -305,38 +306,26 @@ fun AccountSettingsScreen(
                 )
             )
             Spacer(modifier = Modifier.height(16.dp))
-        }
 
 
             
             if (isLoggedIn) {
-
-        Spacer(modifier = Modifier.height(16.dp))
 
         Material3SettingsGroup(scrollState = scrollState, 
                     title = stringResource(R.string.settings_section_player_content),
                     items = listOf(
                         Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.more_content)),
-                            icon = painterResource(R.drawable.add_circle),
+                            icon = painterResource(R.drawable.settings_sparks),
                             title = { Text(stringResource(R.string.more_content)) },
                             description = { Text(stringResource(R.string.more_content_desc)) },
                             trailingContent = {
-                                Switch(
+                                SettingsSwitch(
                                     checked = useLoginForBrowse,
                                     onCheckedChange = {
                                         YouTube.useLoginForBrowse = it
                                         onUseLoginForBrowseChange(it)
                                     },
-                                    thumbContent = {
-                                        Icon(
-                                            painter = painterResource(
-                                                id = if (useLoginForBrowse) R.drawable.check else R.drawable.close
-                                            ),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize),
-                                        )
-                                    }
                                 )
                             },
                             onClick = {
@@ -347,22 +336,13 @@ fun AccountSettingsScreen(
                         ),
                         Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.yt_sync)),
-                            icon = painterResource(R.drawable.cached),
+                            icon = painterResource(R.drawable.settings_refresh),
                             title = { Text(stringResource(R.string.yt_sync)) },
                             description = { Text(stringResource(R.string.yt_sync_desc)) },
                             trailingContent = {
-                                Switch(
+                                SettingsSwitch(
                                     checked = ytmSync,
                                     onCheckedChange = onYtmSyncChange,
-                                    thumbContent = {
-                                        Icon(
-                                            painter = painterResource(
-                                                id = if (ytmSync) R.drawable.check else R.drawable.close
-                                            ),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize),
-                                        )
-                                    }
                                 )
                             },
                             onClick = { onYtmSyncChange(!ytmSync) }
@@ -385,7 +365,7 @@ fun AccountSettingsScreen(
                     if (!listenTogetherOffered()) null else Material3SettingsItem(
                         isHighlighted = (highlightKey == stringResource(R.string.listen_together)),
                         icon = painterResource(
-                            if (inListenTogetherRoom) R.drawable.group_filled else R.drawable.group_outlined
+                            R.drawable.settings_group
                         ),
                         title = { BetaTitle(stringResource(R.string.listen_together)) },
                         description = {

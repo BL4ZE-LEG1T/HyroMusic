@@ -31,7 +31,9 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -39,6 +41,7 @@ import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,23 +66,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import hyro.music.bish4l.ui.utils.LocalPerformanceProfile
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 
 /**
@@ -629,6 +643,7 @@ private fun SharedTransitionScope.ExpandedBar(
             if (standaloneTab != null) {
                 ExpandedStandaloneTab(
                     standaloneTab = standaloneTab,
+                    isSelected = standaloneTab.key == selectedTabKey,
                     shapes = shapes,
                     colors = colors,
                     elevations = elevations,
@@ -694,6 +709,14 @@ private fun SharedTransitionScope.ExpandedTabs(
     tabBarContentModifier: Modifier
 ) {
     val inlineTab = scope.getInlineTab(selectedTabKey)
+    val selectedTab = scope.tabs.indexOfFirst { it.key == selectedTabKey }
+    val slide = remember { TabSlide() }
+    LaunchedEffect(selectedTab, slide.chosen) {
+        val chosen = slide.chosen ?: return@LaunchedEffect
+        // The page opens a moment after the finger is lifted. If it doesn't, the patch goes back.
+        if (chosen != selectedTab) delay(600)
+        slide.release()
+    }
 
     Row(
         horizontalArrangement = Arrangement.spacedBy(sizes.tabSpacing),
@@ -716,6 +739,8 @@ private fun SharedTransitionScope.ExpandedTabs(
             .padding(sizes.tabBarContentPadding)
             .wrapContentWidth(align = Alignment.Start, unbounded = true)
             .animateContentSize()
+            .slideToTab(slide, scope.tabs, selectedTabKey)
+            .selectedPatch(selectedTab, scope.tabs.size, colors.selectedTabColor, slide.place)
     ) {
         scope.tabs.forEach { tab ->
             Tab(
@@ -765,6 +790,7 @@ private fun SharedTransitionScope.ExpandedTabs(
 @Composable
 private fun SharedTransitionScope.ExpandedStandaloneTab(
     standaloneTab: FloatingTabBarTab,
+    isSelected: Boolean,
     shapes: FloatingTabBarShapes,
     colors: FloatingTabBarColors,
     elevations: FloatingTabBarElevations,
@@ -793,12 +819,93 @@ private fun SharedTransitionScope.ExpandedStandaloneTab(
             )
             .clip(shapes.standaloneTabShape)
             .then(tabBarContentModifier)
+            .padding(PatchInset)
+            .selectedPatch(if (isSelected) 0 else -1, 1, colors.selectedTabColor)
             .clickable(
                 onClick = standaloneTab.onClick,
                 indication = standaloneTab.indication?.invoke(),
                 interactionSource = remember { MutableInteractionSource() }
             )
     )
+}
+
+private val PatchInset = 4.dp
+
+/** The patch under a finger that slides along the tabs. */
+private class TabSlide {
+    /** Where the patch is held, counted in tabs. Null when nobody holds it. */
+    var place by mutableStateOf<Float?>(null)
+
+    /** The tab the finger was lifted from, until its page is open. */
+    var chosen by mutableStateOf<Int?>(null)
+
+    fun release() {
+        place = null
+        chosen = null
+    }
+}
+
+/** Lets a finger pull the patch along [tabs], which have one width; lifting it opens the tab below. */
+@Composable
+private fun Modifier.slideToTab(slide: TabSlide, tabs: List<FloatingTabBarTab>, selectedTabKey: Any?): Modifier {
+    val currentSelected by rememberUpdatedState(selectedTabKey)
+    val currentTabs by rememberUpdatedState(tabs)
+    val haptic = LocalHapticFeedback.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return pointerInput(slide, isRtl) {
+        fun moveTo(x: Float) {
+            val last = currentTabs.lastIndex
+            if (last < 0 || size.width == 0) return
+            val way = if (isRtl) size.width - x else x
+            val before = slide.place?.roundToInt()
+            val place = (way / size.width * (last + 1) - 0.5f).coerceIn(0f, last.toFloat())
+            slide.place = place
+            if (before != null && before != place.roundToInt()) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+        }
+        detectHorizontalDragGestures(
+            onDragStart = { start ->
+                slide.chosen = null
+                moveTo(start.x)
+            },
+            onDragCancel = slide::release,
+            onDragEnd = {
+                val index = slide.place?.roundToInt()
+                val tab = index?.let(currentTabs::getOrNull)
+                if (index == null || tab == null) {
+                    slide.release()
+                } else {
+                    slide.place = index.toFloat()
+                    slide.chosen = index
+                    if (tab.key != currentSelected) tab.onClick()
+                }
+            },
+            onHorizontalDrag = { change, _ -> moveTo(change.position.x) },
+        )
+    }
+}
+
+/**
+ * Draws the patch behind tab number [selected] of [count] tabs of one width, or at [held] while a
+ * finger has it. Below zero it fades away where it was.
+ */
+@Composable
+private fun Modifier.selectedPatch(selected: Int, count: Int, color: Color, held: Float? = null): Modifier {
+    var last by remember { mutableStateOf(selected.coerceAtLeast(0)) }
+    if (selected >= 0) last = selected
+    val place by animateFloatAsState(
+        targetValue = held ?: last.toFloat(),
+        animationSpec = if (held != null) spring(stiffness = 1500f) else spring(dampingRatio = 0.8f, stiffness = 380f),
+        label = "patchPlace",
+    )
+    val strength by animateFloatAsState(if (held != null || selected >= 0) 1f else 0f, label = "patchStrength")
+    return drawBehind {
+        if (strength == 0f || count == 0) return@drawBehind
+        val width = size.width / count
+        val x = if (layoutDirection == LayoutDirection.Rtl) size.width - (place + 1) * width else place * width
+        drawRoundRect(color, Offset(x, 0f), Size(width, size.height), CornerRadius(size.height / 2), alpha = strength)
+    }
 }
 
 @Composable
@@ -983,6 +1090,8 @@ private data class FloatingTabBarTab(
 data class FloatingTabBarColors(
     val backgroundColor: Color,
     val accessoryBackgroundColor: Color,
+    /** The patch behind the selected tab, which slides over when another one is selected. */
+    val selectedTabColor: Color = Color.Transparent,
 )
 
 /**
@@ -1026,14 +1135,17 @@ object FloatingTabBarDefaults {
      *
      * @param backgroundColor the color used for the tab bar background
      * @param accessoryBackgroundColor the color used for the accessory background
+     * @param selectedTabColor the color behind the selected tab. The tabs must have equal widths for it
      */
     @Composable
     fun colors(
         backgroundColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
         accessoryBackgroundColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        selectedTabColor: Color = Color.Transparent,
     ): FloatingTabBarColors = FloatingTabBarColors(
         backgroundColor = backgroundColor,
         accessoryBackgroundColor = accessoryBackgroundColor,
+        selectedTabColor = selectedTabColor,
     )
 
     /**

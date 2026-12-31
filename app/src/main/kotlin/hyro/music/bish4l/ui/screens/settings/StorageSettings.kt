@@ -19,7 +19,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import android.widget.Toast
@@ -48,6 +47,9 @@ import hyro.music.bish4l.LocalDatabase
 import hyro.music.bish4l.LocalPlayerAwareWindowInsets
 import hyro.music.bish4l.LocalPlayerConnection
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
+import hyro.music.bish4l.ui.component.SettingsSlider
 import hyro.music.bish4l.constants.MaxImageCacheSizeKey
 import hyro.music.bish4l.constants.MaxSongCacheSizeKey
 import hyro.music.bish4l.extensions.tryOrNull
@@ -357,6 +359,7 @@ fun StorageSettings(
         )
     }
 
+    val pageTitle = stringResource(R.string.storage)
     Column(
         Modifier
             .windowInsetsPadding(
@@ -374,6 +377,7 @@ fun StorageSettings(
                 )
             )
         )
+        SettingsTitle(pageTitle)
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -382,15 +386,15 @@ fun StorageSettings(
             items = listOf(
                 Material3SettingsItem(
                     isHighlighted = (highlightKey == stringResource(R.string.downloaded_songs)),
-                    icon = painterResource(R.drawable.storage),
+                    icon = painterResource(R.drawable.settings_storage),
                     title = { Text(stringResource(R.string.downloaded_songs)) },
-                    description = {
+                    value = {
                         Text(text = formatFileSize(downloadCacheSize))
                     }
                 ),
                 Material3SettingsItem(
                     isHighlighted = (highlightKey == stringResource(R.string.clear_all_downloads)),
-                    icon = painterResource(R.drawable.clear_all),
+                    icon = painterResource(R.drawable.settings_delete),
                     title = { Text(stringResource(R.string.clear_all_downloads)) },
                     description = { Text(stringResource(R.string.clear_all_downloads_desc)) },
                     onClick = {
@@ -399,7 +403,7 @@ fun StorageSettings(
                 ),
                 Material3SettingsItem(
                     isHighlighted = (highlightKey == stringResource(R.string.export_directory)),
-                    icon = painterResource(R.drawable.folder_managed),
+                    icon = painterResource(R.drawable.settings_folder),
                     title = { Text(stringResource(R.string.export_directory)) },
                     description = {
                         Text(
@@ -422,7 +426,7 @@ fun StorageSettings(
             items = listOf(
                 Material3SettingsItem(
                     isHighlighted = (highlightKey == stringResource(R.string.max_song_cache_size)),
-                    icon = painterResource(R.drawable.cached),
+                    icon = painterResource(R.drawable.settings_refresh),
                     title = { Text(stringResource(R.string.max_song_cache_size)) },
                     description = {
                         val songCacheValues =
@@ -435,7 +439,7 @@ fun StorageSettings(
                                     else -> formatFileSize(maxSongCacheSize * 1024 * 1024L)
                                 }
                             )
-                            Slider(
+                            SettingsSlider(
                                 value = songCacheValues.indexOf(maxSongCacheSize).toFloat(),
                                 onValueChange = {
                                     val newValue = songCacheValues[it.roundToInt()]
@@ -480,7 +484,7 @@ fun StorageSettings(
                 ),
                 Material3SettingsItem(
                     isHighlighted = (highlightKey == stringResource(R.string.clear_song_cache)),
-                    icon = painterResource(R.drawable.clear_all),
+                    icon = painterResource(R.drawable.settings_delete),
                     title = { Text(stringResource(R.string.clear_song_cache)) },
                     description = { Text(stringResource(R.string.clear_song_cache_desc)) },
                     onClick = {
@@ -497,7 +501,7 @@ fun StorageSettings(
             items = listOf(
                 Material3SettingsItem(
                     isHighlighted = (highlightKey == stringResource(R.string.max_image_cache_size)),
-                    icon = painterResource(R.drawable.manage_search),
+                    icon = painterResource(R.drawable.settings_picture),
                     title = { Text(stringResource(R.string.max_image_cache_size)) },
                     description = {
                         val imageCacheValues =
@@ -509,7 +513,7 @@ fun StorageSettings(
                                     else -> formatFileSize(maxImageCacheSize * 1024 * 1024L)
                                 }
                             )
-                            Slider(
+                            SettingsSlider(
                                 value = imageCacheValues.indexOf(maxImageCacheSize).toFloat(),
                                 onValueChange = {
                                     val newValue = imageCacheValues[it.roundToInt()]
@@ -546,7 +550,7 @@ fun StorageSettings(
                 ),
                 Material3SettingsItem(
                     isHighlighted = (highlightKey == stringResource(R.string.clear_image_cache)),
-                    icon = painterResource(R.drawable.clear_all),
+                    icon = painterResource(R.drawable.settings_delete),
                     title = { Text(stringResource(R.string.clear_image_cache)) },
                     description = { Text(stringResource(R.string.clear_image_cache_desc)) },
                     onClick = {
@@ -561,7 +565,7 @@ fun StorageSettings(
     }
 
     TopAppBar(
-        title = { Text(stringResource(R.string.storage)) },
+        title = { SettingsBarTitle(pageTitle) { scrollState.value > 120 } },
         navigationIcon = {
             IconButton(
                 onClick = navController::navigateUp,

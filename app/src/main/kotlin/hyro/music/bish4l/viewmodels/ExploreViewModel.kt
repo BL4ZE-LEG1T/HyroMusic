@@ -29,8 +29,10 @@ constructor(
     val database: MusicDatabase,
 ) : ViewModel() {
     val explorePage = MutableStateFlow<ExplorePage?>(null)
+    val failed = MutableStateFlow(false)
 
     private suspend fun load() {
+        failed.value = false
         YouTube
             .explore()
             .onSuccess { page ->
@@ -64,11 +66,16 @@ constructor(
                             }.filterExplicit(context.dataStore.get(HideExplicitKey, false)),
                     )
             }.onFailure {
+                failed.value = true
                 reportException(it)
             }
     }
 
     init {
+        reload()
+    }
+
+    fun reload() {
         viewModelScope.launch(Dispatchers.IO) {
             load()
         }

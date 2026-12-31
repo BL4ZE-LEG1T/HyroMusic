@@ -55,6 +55,7 @@ object AppModule {
         @ApplicationContext context: Context,
     ): InternalDatabase = Room
         .databaseBuilder(context, InternalDatabase::class.java, InternalDatabase.DB_NAME)
+        .openHelperFactory(hyro.music.bish4l.db.LibraryRescueFactory())
         .addMigrations(
             hyro.music.bish4l.db.MIGRATION_1_2,
             hyro.music.bish4l.db.MIGRATION_21_24,

@@ -20,6 +20,7 @@ import hyro.music.bish4l.constants.SYNC_COOLDOWN
 import hyro.music.bish4l.db.MusicDatabase
 import hyro.music.bish4l.db.entities.ArtistEntity
 import hyro.music.bish4l.db.entities.PlaylistEntity
+import hyro.music.bish4l.db.entities.coverAfterSync
 import hyro.music.bish4l.db.entities.PlaylistSongMap
 import hyro.music.bish4l.db.entities.SongEntity
 import hyro.music.bish4l.extensions.collectLatest
@@ -130,6 +131,12 @@ class SyncUtils @Inject constructor(
         uploadPrefs.edit().putString("notes", uploadJson.encodeToString(uploadNotes)).apply()
     }
 
+    /** YouTube took this picture, or it was removed. Its lists can show the earlier one for a while. */
+    fun coverSent(accountId: String) = changeNotes { it.copy(ownCover = it.ownCover - accountId).withFresh(accountId, System.currentTimeMillis()) }
+
+    /** YouTube didn't take it, so the phone's picture stays. */
+    fun coverRefused(accountId: String) = changeNotes { it.copy(ownCover = it.ownCover + accountId) }
+
     private val uploader = PlaylistUploader(
         phone = object : PhonePlaylists {
             override suspend fun playlist(id: String): PhonePlaylist? {
@@ -200,6 +207,13 @@ class SyncUtils @Inject constructor(
 
     private fun startProcessingQueue() {
         processingJob = syncScope.launch {
+            try {
+                PlaylistCovers.moveOld(context, database)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "Couldn't move playlist pictures")
+            }
             for (operation in syncChannel) {
                 try {
                     processOperation(operation)
@@ -953,6 +967,8 @@ class SyncUtils @Inject constructor(
                     for (playlist in remotePlaylists) {
                         try {
                             var playlistEntity = localPlaylists.find { it.playlist.browseId == playlist.id }?.playlist
+                                // As it is now: its picture may have been changed since the list above was read.
+                                ?.let { database.playlist(it.id).first()?.playlist ?: it }
                                 // Made or linked since the list above was read.
                                 ?: database.playlistByBrowseId(playlist.id).first()?.playlist
                             // Still being filled by an upload.
@@ -975,9 +991,9 @@ class SyncUtils @Inject constructor(
                                 database.insert(playlistEntity)
                                 Timber.d("syncSavedPlaylists: Created new playlist ${playlist.title} (${playlist.id})")
                             } else {
-                                // A cover YouTube didn't take stays as it is on this phone.
-                                val ownCover = playlistEntity.thumbnailUrl.takeIf { playlist.id in uploadNotes.ownCover }
-                                database.update(playlistEntity, if (ownCover != null) playlist.copy(thumbnail = ownCover) else playlist)
+                                val keep = playlist.id in uploadNotes.ownCover || uploadNotes.isFresh(playlist.id, System.currentTimeMillis())
+                                val cover = coverAfterSync(playlistEntity.thumbnailUrl, playlist.thumbnail, keep)
+                                database.update(playlistEntity, playlist.copy(thumbnail = cover))
                                 Timber.d("syncSavedPlaylists: Updated existing playlist ${playlist.title} (${playlist.id})")
                             }
 

@@ -49,8 +49,8 @@ android {
         applicationId = "hyro.music.bish4l"
         minSdk = 26
         targetSdk = 36
-        versionCode = 162
-        versionName = "1.1.0"
+        versionCode = 164
+        versionName = "1.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -270,6 +270,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 
 dependencies {
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
     implementation(project(":core"))
     implementation(project(":playback"))
 

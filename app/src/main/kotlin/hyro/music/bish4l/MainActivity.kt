@@ -47,15 +47,14 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -111,6 +110,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -136,6 +136,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
 import hyro.music.bish4l.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import hyro.music.bish4l.ui.component.backdrop.backdrops.layerBackdrop
+import hyro.music.bish4l.ui.component.BottomBarFade
 import hyro.music.bish4l.ui.component.LocalAppBackdrop
 import hyro.music.bish4l.ui.component.liquidGlass
 import hyro.music.bish4l.ui.component.GlassEffectConfig
@@ -170,6 +171,7 @@ import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -229,9 +231,6 @@ import hyro.music.bish4l.ui.player.BottomSheetPlayer
 import hyro.music.bish4l.ui.screens.Screens
 import hyro.music.bish4l.ui.screens.SettingDialoge
 
-import hyro.music.bish4l.ui.screens.SETTINGS_ROUTE
-import hyro.music.bish4l.ui.screens.SpringFadeSpec
-import hyro.music.bish4l.ui.screens.SpringSlideSpec
 import hyro.music.bish4l.ui.screens.navigationBuilder
 import hyro.music.bish4l.ui.screens.settings.DarkMode
 import hyro.music.bish4l.ui.screens.settings.NavigationTab
@@ -263,6 +262,9 @@ import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.Locale
 import javax.inject.Inject
+
+/** Tabs with their name and the account button at the top. Home and Search have a top of their own. */
+private val TitledTabs = listOf(Screens.Explore, Screens.Radio, Screens.Library)
 
 @Suppress("DEPRECATION", "ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
 @AndroidEntryPoint
@@ -777,6 +779,8 @@ class MainActivity : ComponentActivity() {
                     } else {
                         when (tabOpenedFromShortcut ?: defaultOpenTab) {
                             NavigationTab.HOME -> Screens.Home
+                            NavigationTab.EXPLORE -> Screens.Explore
+                            NavigationTab.RADIO -> Screens.Radio
                             NavigationTab.LIBRARY -> Screens.Library
                             else -> Screens.Home
                         }.route
@@ -982,8 +986,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val isLibrary = currentRoute == Screens.Library.route || currentRoute == "library"
-                val shouldShowTopBar = isLibrary
+                val titledTab = TitledTabs.firstOrNull { it.route == currentRoute }
+                val shouldShowTopBar = titledTab != null
+                // Keeps its title while the bar fades out.
+                var topBarTab by remember { mutableStateOf<Screens>(Screens.Library) }
+                if (titledTab != null) topBarTab = titledTab
 
                 val coroutineScope = rememberCoroutineScope()
                 var sharedSong: SongItem? by remember {
@@ -1089,6 +1096,7 @@ class MainActivity : ComponentActivity() {
                     LocalDatabase provides database,
                     LocalContentColor provides if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface),
                     LocalPlayerConnection provides playerConnection,
+                    LocalIsPlayerExpanded provides remember(playerBottomSheetState) { { playerBottomSheetState.isExpanded } },
                     LocalPlayerAwareWindowInsets provides playerAwareWindowInsets,
                     LocalDownloadUtil provides downloadUtil,
                     LocalShimmerTheme provides getShimmerTheme(),
@@ -1154,10 +1162,18 @@ class MainActivity : ComponentActivity() {
                                 exit = fadeOut(animationSpec = tween(durationMillis = 200))
                             ) {
                                 val homeBgColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.background
-                                val density = LocalDensity.current
                                 val statusBarHeight = WindowInsets.systemBars.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
-                                val topBarVisibleHeight = (AppBarHeight + with(density) { topAppBarScrollBehavior.state.heightOffset.toDp() }).coerceAtLeast(0.dp)
-                                val scrimHeight = statusBarHeight + topBarVisibleHeight + 28.dp
+                                val scrim = remember(homeBgColor) {
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            homeBgColor.copy(alpha = 0.85f),
+                                            homeBgColor.copy(alpha = 0.65f),
+                                            homeBgColor.copy(alpha = 0.35f),
+                                            homeBgColor.copy(alpha = 0.12f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                }
 
                                 Box(
                                     modifier = Modifier.fillMaxWidth()
@@ -1165,18 +1181,18 @@ class MainActivity : ComponentActivity() {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(scrimHeight)
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    colors = listOf(
-                                                        homeBgColor.copy(alpha = 0.85f),
-                                                        homeBgColor.copy(alpha = 0.65f),
-                                                        homeBgColor.copy(alpha = 0.35f),
-                                                        homeBgColor.copy(alpha = 0.12f),
-                                                        Color.Transparent
-                                                    )
+                                            // Read while measuring: scrolling changes it in every frame,
+                                            // and up there that would build the whole bar anew.
+                                            .layout { measurable, constraints ->
+                                                val barHeight = (AppBarHeight + topAppBarScrollBehavior.state.heightOffset.toDp())
+                                                    .coerceAtLeast(0.dp)
+                                                val height = (statusBarHeight + barHeight + 28.dp).roundToPx()
+                                                val placeable = measurable.measure(
+                                                    constraints.copy(minHeight = height, maxHeight = height)
                                                 )
-                                            )
+                                                layout(placeable.width, height) { placeable.place(0, 0) }
+                                            }
+                                            .background(scrim)
                                     )
 
                                     TopAppBar(
@@ -1190,7 +1206,7 @@ class MainActivity : ComponentActivity() {
                                         ),
                                         title = {
                                             Text(
-                                                text = "Library",
+                                                text = stringResource(topBarTab.titleId),
                                                 style = MaterialTheme.typography.titleLarge.copy(
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 34.sp,
@@ -1320,6 +1336,14 @@ class MainActivity : ComponentActivity() {
 
                             if (!showRail && currentRoute != "update" && currentRoute != "ambient_mode" && !videoFullScreen && currentRoute != "uptime" && currentRoute?.startsWith("settings") != true) {
                                 Box {
+                                    val hasMiniPlayer = hasDockedPlayerAccessory || !playerBottomSheetState.isDismissed
+                                    // Behind the player, so the open player covers it.
+                                    BottomBarFade(
+                                        barRows = (if (shouldShowNavigationBar) 1 else 0) + (if (hasMiniPlayer) 1 else 0),
+                                        bottomInset = bottomInset,
+                                        modifier = Modifier.align(Alignment.BottomCenter),
+                                    )
+
                                     BottomSheetPlayer(
                                         state = playerBottomSheetState,
                                         navController = navController,
@@ -1472,11 +1496,19 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 CompositionLocalProvider(LocalInsideHazeSource provides true) {
 
+                                // The patch in the bar shows the move. Two whole pages sliding over each
+                                // other only make a tab feel slow to open.
+                                fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch() =
+                                    listOf(initialState, targetState).all { entry ->
+                                        navigationItems.any { it.route == entry.destination.route }
+                                    }
+
                                 NavHost(
                                     navController = navController,
                                     startDestination = startDest,
 
-                                    enterTransition = {
+                                    enterTransition = enterTransition@{
+                                        if (isTabSwitch()) return@enterTransition androidx.compose.animation.EnterTransition.None
                                         val currentRouteIndex = navigationItems.indexOfFirst {
                                             it.route == targetState.destination.route
                                         }
@@ -1490,53 +1522,38 @@ class MainActivity : ComponentActivity() {
                                             slideInHorizontally { -it / 8 } + fadeIn(tween(200))
                                     },
 
-                                    exitTransition = {
-                                        if (targetState.destination.route == SETTINGS_ROUTE) {
-                                            slideOutVertically(
-                                                animationSpec = SpringSlideSpec,
-                                                targetOffsetY = { it / 4 }
-                                            ) + fadeOut(
-                                                animationSpec = SpringFadeSpec
-                                            )
-                                        } else {
-                                            val currentRouteIndex = navigationItems.indexOfFirst {
-                                                it.route == initialState.destination.route
-                                            }
-                                            val targetRouteIndex = navigationItems.indexOfFirst {
-                                                it.route == targetState.destination.route
-                                            }
-
-                                            if (targetRouteIndex == -1 || targetRouteIndex > currentRouteIndex)
-                                                slideOutHorizontally { -it / 8 } + fadeOut(tween(200))
-                                            else
-                                                slideOutHorizontally { it / 8 } + fadeOut(tween(200))
+                                    exitTransition = exitTransition@{
+                                        if (isTabSwitch()) return@exitTransition androidx.compose.animation.ExitTransition.None
+                                        val currentRouteIndex = navigationItems.indexOfFirst {
+                                            it.route == initialState.destination.route
                                         }
+                                        val targetRouteIndex = navigationItems.indexOfFirst {
+                                            it.route == targetState.destination.route
+                                        }
+
+                                        if (targetRouteIndex == -1 || targetRouteIndex > currentRouteIndex)
+                                            slideOutHorizontally { -it / 8 } + fadeOut(tween(200))
+                                        else
+                                            slideOutHorizontally { it / 8 } + fadeOut(tween(200))
                                     },
 
-                                    popEnterTransition = {
-                                        if (initialState.destination.route == SETTINGS_ROUTE) {
-                                            slideInVertically(
-                                                animationSpec = SpringSlideSpec,
-                                                initialOffsetY = { it / 4 }
-                                            ) + fadeIn(
-                                                animationSpec = SpringFadeSpec
-                                            )
-                                        } else {
-                                            val currentRouteIndex = navigationItems.indexOfFirst {
-                                                it.route == targetState.destination.route
-                                            }
-                                            val previousRouteIndex = navigationItems.indexOfFirst {
-                                                it.route == initialState.destination.route
-                                            }
-
-                                            if (previousRouteIndex != -1 && previousRouteIndex < currentRouteIndex)
-                                                slideInHorizontally { it / 8 } + fadeIn(tween(200))
-                                            else
-                                                slideInHorizontally { -it / 8 } + fadeIn(tween(200))
+                                    popEnterTransition = popEnterTransition@{
+                                        if (isTabSwitch()) return@popEnterTransition androidx.compose.animation.EnterTransition.None
+                                        val currentRouteIndex = navigationItems.indexOfFirst {
+                                            it.route == targetState.destination.route
                                         }
+                                        val previousRouteIndex = navigationItems.indexOfFirst {
+                                            it.route == initialState.destination.route
+                                        }
+
+                                        if (previousRouteIndex != -1 && previousRouteIndex < currentRouteIndex)
+                                            slideInHorizontally { it / 8 } + fadeIn(tween(200))
+                                        else
+                                            slideInHorizontally { -it / 8 } + fadeIn(tween(200))
                                     },
 
-                                    popExitTransition = {
+                                    popExitTransition = popExitTransition@{
+                                        if (isTabSwitch()) return@popExitTransition androidx.compose.animation.ExitTransition.None
                                         val currentRouteIndex = navigationItems.indexOfFirst {
                                             it.route == initialState.destination.route
                                         }
@@ -1693,9 +1710,19 @@ class MainActivity : ComponentActivity() {
                     // News from Remote Config, one time, and never on top of an update pop-up.
                     val canShowNews = lookedForUpdate && canShowGlobalUpdateCard && !updateIsUp && updateReason == null
                     LaunchedEffect(canShowNews, remoteFlags.announcement) {
-                        if (canShowNews) hyro.music.bish4l.app.announcement.Announcements.offer(context, remoteFlags.announcement)
+                        if (canShowNews && !hyro.music.bish4l.app.announcement.StarRequest.askedThisStart) {
+                            hyro.music.bish4l.app.announcement.Announcements.offer(context, remoteFlags.announcement)
+                        }
                     }
                     hyro.music.bish4l.app.announcement.AnnouncementPopup()
+
+                    // A while after news had its turn, and only in a start without any.
+                    LaunchedEffect(canShowNews) {
+                        if (!canShowNews) return@LaunchedEffect
+                        delay(6_000)
+                        hyro.music.bish4l.app.announcement.StarRequest.offer(context) { database.playedSongs() }
+                    }
+                    hyro.music.bish4l.app.announcement.StarPopup()
 
                     // Google Play flexible update downloaded: offer a restart to install it.
                     val playUpdateReady by playUpdates.updateReady.collectAsState()
@@ -2056,7 +2083,8 @@ val LocalPlayerAwareWindowInsets = compositionLocalOf<WindowInsets> { error("No 
 val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No DownloadUtil provided") }
 val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils provided") }
 val LocalListenTogetherManager = staticCompositionLocalOf<hyro.music.bish4l.listentogether.ListenTogetherManager?> { null }
-val LocalIsPlayerExpanded = compositionLocalOf { false }
+/** Whether the full player covers the page. Asked for and not handed down, so that opening the player builds no page again. */
+val LocalIsPlayerExpanded = staticCompositionLocalOf<() -> Boolean> { { false } }
 
 
 

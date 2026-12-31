@@ -3,6 +3,7 @@ package hyro.music.bish4l.db.entities
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+/** No longer used; [SongMixInfoEntity] took its place. The table stays, so no update has to remove it. */
 @Entity(tableName = "beat_info")
 data class BeatInfoEntity(
     @PrimaryKey val songId: String,

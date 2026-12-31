@@ -7,6 +7,7 @@ import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.YTItem
 import com.music.innertube.models.YouTubeClient
+import hyro.music.desktop.data.ArtLoader
 import hyro.music.desktop.data.Collection
 import hyro.music.desktop.data.Kind
 import hyro.music.desktop.data.Track
@@ -77,7 +78,7 @@ class YouTubeLibrary : RemoteLibrary {
             albums = library("FEmusic_liked_albums")?.filterIsInstance<AlbumItem>()?.map { it.toMedia() as Collection },
             artists = library("FEmusic_library_corpus_artists")?.filterIsInstance<ArtistItem>()?.map { it.toMedia() as Collection },
             playlists = playlists?.filter { !it.isEditable }?.map { it.toMedia() as Collection },
-            own = playlists?.filter { it.isEditable }?.map { RemoteLibrary.OwnPlaylist(it.id, it.title) },
+            own = playlists?.filter { it.isEditable }?.map { RemoteLibrary.OwnPlaylist(it.id, it.title, it.thumbnail?.takeIf { url -> OwnPicture in url }, coverKnown = it.thumbnail != null) },
         )
     }
 
@@ -118,6 +119,21 @@ class YouTubeLibrary : RemoteLibrary {
 
     override suspend fun renamePlaylist(playlistId: String, name: String) = edit { YouTube.renamePlaylist(playlistId, name) }
 
+    override suspend fun setCover(playlistId: String, picture: ByteArray) {
+        request {
+            YouTube.uploadCustomThumbnailLink(playlistId, picture).recoverCatching { error ->
+                // Says nothing about the session: YouTube only takes pictures from verified channels.
+                throw if (error is ResponseException && error.response.status.value == 403) RemoteLibrary.PictureRefused() else error
+            }
+        }
+    }
+
+    override suspend fun removeCover(playlistId: String) {
+        request { YouTube.removeThumbnailPlaylist(playlistId) }
+    }
+
+    override suspend fun picture(url: String): ByteArray? = withContext(Dispatchers.IO) { runCatching { ArtLoader.read(ArtLoader.sized(url, 800)) }.getOrNull() }
+
     override suspend fun deletePlaylist(playlistId: String) = edit { YouTube.deletePlaylist(playlistId) }
 
     override suspend fun addTrack(playlistId: String, trackId: String) = edit { YouTube.addToPlaylist(playlistId, trackId) }
@@ -137,5 +153,10 @@ class YouTubeLibrary : RemoteLibrary {
         val player = request { YouTube.player(trackId, client = YouTubeClient.WEB_REMIX) }
         val url = player.playbackTracking?.videostatsPlaybackUrl?.baseUrl ?: return
         request { YouTube.registerPlayback(null, url) }
+    }
+
+    private companion object {
+        /** Part of the address of every picture a person gave a playlist. */
+        const val OwnPicture = "studio_square_thumbnail"
     }
 }

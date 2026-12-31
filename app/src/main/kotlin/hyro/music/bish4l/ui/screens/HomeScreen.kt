@@ -556,7 +556,7 @@ fun HomeCard(
             title = targetItem.playlist.name
             artist = ""
             isExplicit = false
-            defaultArtworkUrl = targetItem.songThumbnails.firstOrNull()
+            defaultArtworkUrl = targetItem.thumbnails.firstOrNull()
         }
         else -> {
             title = ""
@@ -858,7 +858,7 @@ fun HomeScreen(
     val suggestedForYou by viewModel.suggestedForYou.collectAsState()
     val topArtists by viewModel.topArtists.collectAsState()
     val similarRecommendations by viewModel.similarRecommendations.collectAsState()
-    val homePage by viewModel.homePage.collectAsState()
+    val homePage by viewModel.shownHomePage.collectAsState()
     val ownSections by viewModel.ownSections.collectAsState()
     val topList by viewModel.topList.collectAsState()
     val topListPending by viewModel.topListPending.collectAsState()
@@ -1943,7 +1943,7 @@ fun HomeScreen(
                             }
                         }
                         HomeSection.TopArtists -> {
-                            val artistsList: List<com.music.innertube.models.ArtistItem> = topArtists ?: emptyList()
+                            val artistsList: List<com.music.innertube.models.ArtistItem> = topArtists.orEmpty().distinctBy { it.id }
                             if (artistsList.isNotEmpty()) {
                                 item(key = "top_artists_section") {
                                     Column(modifier = Modifier.fillMaxWidth()) {

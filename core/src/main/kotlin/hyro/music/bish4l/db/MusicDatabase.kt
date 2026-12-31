@@ -28,7 +28,9 @@ import hyro.music.bish4l.db.entities.FormatEntity
 import hyro.music.bish4l.db.entities.LyricsEntity
 import hyro.music.bish4l.db.entities.PlayCountEntity
 import hyro.music.bish4l.db.entities.PlaylistEntity
+import hyro.music.bish4l.db.entities.PlaylistMixEntity
 import hyro.music.bish4l.db.entities.PlaylistSongMap
+import hyro.music.bish4l.db.entities.PlaylistSongMixEntity
 import hyro.music.bish4l.db.entities.PlaylistSongMapPreview
 import hyro.music.bish4l.db.entities.RecognitionHistory
 import hyro.music.bish4l.db.entities.RelatedSongMap
@@ -37,6 +39,8 @@ import hyro.music.bish4l.db.entities.SetVideoIdEntity
 import hyro.music.bish4l.db.entities.SongAlbumMap
 import hyro.music.bish4l.db.entities.SongArtistMap
 import hyro.music.bish4l.db.entities.SongEntity
+import hyro.music.bish4l.db.entities.SongMixInfoEntity
+import hyro.music.bish4l.db.entities.SongWaveEntity
 import hyro.music.bish4l.db.entities.SpeedDialItem
 import hyro.music.bish4l.db.entities.SortedSongAlbumMap
 import hyro.music.bish4l.db.entities.SortedSongArtistMap
@@ -105,14 +109,18 @@ class MusicDatabase(
         PlayCountEntity::class,
         RecognitionHistory::class,
         SpeedDialItem::class,
-        BeatInfoEntity::class
+        BeatInfoEntity::class,
+        SongMixInfoEntity::class,
+        PlaylistMixEntity::class,
+        SongWaveEntity::class,
+        PlaylistSongMixEntity::class,
     ],
     views = [
         SortedSongArtistMap::class,
         SortedSongAlbumMap::class,
         PlaylistSongMapPreview::class,
     ],
-    version = 45,
+    version = 47,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 2, to = 3),
@@ -148,6 +156,8 @@ class MusicDatabase(
         AutoMigration(from = 35, to = 36),
         AutoMigration(from = 36, to = 37, spec = Migration36To37Spec::class),
         AutoMigration(from = 41, to = 42, spec = Migration41To42::class),
+        AutoMigration(from = 45, to = 46),
+        AutoMigration(from = 46, to = 47),
     ],
 )
 @TypeConverters(Converters::class)
@@ -162,6 +172,7 @@ abstract class InternalDatabase : RoomDatabase() {
             val builder = Room.databaseBuilder(context, InternalDatabase::class.java, DB_NAME)
             return MusicDatabase(
                 delegate = builder
+                        .openHelperFactory(LibraryRescueFactory())
                         .addMigrations(
                             MIGRATION_1_2,
                             MIGRATION_21_24,

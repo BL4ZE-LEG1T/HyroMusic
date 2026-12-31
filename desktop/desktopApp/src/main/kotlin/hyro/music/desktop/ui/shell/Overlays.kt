@@ -2,6 +2,7 @@
 
 package hyro.music.desktop.ui.shell
 
+import hyro.music.desktop.ui.CropPicture
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
@@ -251,6 +252,7 @@ private fun ColumnScope.DialogContent(app: AppState, dialog: Dialog) {
             val created = app.store.createPlaylist(name, dialog.tracks)
             if (dialog.tracks.isEmpty()) app.go(Route.LocalPlaylist(created.id)) else app.say("Added to ${created.name}")
         }
+        is Dialog.CropCover -> CropPicture(app, dialog, close)
         is Dialog.Rename -> NameForm("Rename playlist", dialog.name, "Rename", close) { app.store.renamePlaylist(dialog.id, it) }
         is Dialog.Delete -> {
             Text("Delete ${dialog.name}?", style = HyroTheme.type.title)
@@ -273,6 +275,25 @@ private fun ColumnScope.DialogContent(app: AppState, dialog: Dialog) {
         Dialog.Translation -> TranslationSetup(app, close)
         Dialog.Phone -> PhoneLoginDialog(app, close)
         Dialog.Update -> app.updater?.let { UpdateDialog(app, it, close) }
+        is Dialog.RemoveDownloads -> {
+            Text(dialog.name?.let { "Remove the download of $it?" } ?: "Remove all downloads?", style = HyroTheme.type.title)
+            Text(
+                "This deletes ${songCount(app.downloads?.index?.songs.orEmpty().count { it.track.id in dialog.ids })} from this PC. They still play over the internet, and your library stays as it is.",
+                style = HyroTheme.type.body, color = c.textSecondary,
+            )
+            Buttons {
+                TextBtn("Cancel", close)
+                TextBtn("Remove", {
+                    close()
+                    when {
+                        dialog.name == null -> app.downloads?.removeAll()
+                        dialog.item != null -> app.downloads?.removeList(dialog.item)
+                        else -> app.downloads?.remove(dialog.ids)
+                    }
+                    app.say("Downloads removed")
+                }, danger = true)
+            }
+        }
         Dialog.TogetherBeta -> TogetherBetaNotice(app, close)
         Dialog.TogetherReport -> TogetherReport(app, close)
         is Dialog.RemoveDevice -> RemoveDevice(app, dialog, close)
@@ -334,7 +355,7 @@ private fun ColumnScope.PlaylistPicker(app: AppState, tracks: List<Track>, close
                     }.padding(7.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
-                Art(p.tracks.firstOrNull()?.thumb, 120, Modifier.size(40.dp), fallback = HyroIcons.Playlist)
+                Art(app.store.coverOf(p) ?: p.tracks.firstOrNull()?.thumb, 120, Modifier.size(40.dp), fallback = HyroIcons.Playlist)
                 Column {
                     Text(p.name, style = HyroTheme.type.headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(songCount(p.tracks.size), style = HyroTheme.type.caption, color = c.textSecondary)

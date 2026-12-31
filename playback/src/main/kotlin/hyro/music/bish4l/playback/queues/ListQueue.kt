@@ -10,6 +10,8 @@ class ListQueue(
     val items: List<MediaItem>,
     val startIndex: Int = 0,
     val position: Long = 0L,
+    /** The own playlist these songs come from, so that its mixes are used. */
+    val playlistId: String? = null,
 ) : Queue {
     override val preloadItem: MediaMetadata? = null
 

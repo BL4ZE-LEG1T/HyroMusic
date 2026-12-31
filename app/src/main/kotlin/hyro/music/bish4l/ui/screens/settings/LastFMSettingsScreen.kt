@@ -34,7 +34,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -60,6 +59,9 @@ import androidx.navigation.NavController
 import hyro.music.bish4l.utils.lastfm.LastFM
 import hyro.music.bish4l.LocalPlayerAwareWindowInsets
 import hyro.music.bish4l.R
+import hyro.music.bish4l.ui.component.SettingsBarTitle
+import hyro.music.bish4l.ui.component.SettingsTitle
+import hyro.music.bish4l.ui.component.SettingsSwitch
 import hyro.music.bish4l.constants.EnableLastFMScrobblingKey
 import hyro.music.bish4l.constants.LastFMSessionKey
 import hyro.music.bish4l.constants.LastFMUseNowPlaying
@@ -277,13 +279,14 @@ fun LastFMSettingsScreen(
         )
     }
 
+    val scrollState = rememberScrollState()
     androidx.compose.material3.Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
             androidx.compose.material3.TopAppBar(
-                title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(hyro.music.bish4l.R.string.lastfm_integration)) },
+                title = { SettingsBarTitle(stringResource(R.string.lastfm_integration)) { scrollState.value > 120 } },
                 navigationIcon = {
                     hyro.music.bish4l.ui.component.IconButton(
                         onClick = navController::navigateUp,
@@ -309,14 +312,12 @@ fun LastFMSettingsScreen(
                         WindowInsetsSides.Horizontal
                     )
                 )
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp)
                 .padding(bottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding() + 32.dp)
         ) {
 
-        // Options section (card-based)
-
-        Spacer(modifier = Modifier.height(16.dp))
+        SettingsTitle(stringResource(R.string.lastfm_integration), bottom = 12.dp)
 
         Material3SettingsGroup(
             title = stringResource(R.string.account),
@@ -358,67 +359,40 @@ fun LastFMSettingsScreen(
                     title = { Text(stringResource(R.string.enable_scrobbling)) },
                     description = { Text(stringResource(R.string.enable_scrobbling_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = lastfmScrobbling,
                             onCheckedChange = onlastfmScrobblingChange,
                             enabled = isLoggedIn,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (lastfmScrobbling) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize),
-                                )
-                            }
                         )
                     },
                     enabled = isLoggedIn,
-                    icon = painterResource(R.drawable.queue_music)
+                    icon = painterResource(R.drawable.settings_queue)
                 ),
                 Material3SettingsItem(
                     title = { Text(stringResource(R.string.lastfm_now_playing)) },
                     description = { Text(stringResource(R.string.lastfm_now_playing_desc)) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = useNowPlaying,
                             onCheckedChange = onUseNowPlayingChange,
                             enabled = isLoggedIn && lastfmScrobbling,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (useNowPlaying) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize),
-                                )
-                            }
                         )
                     },
                     enabled = isLoggedIn && lastfmScrobbling,
-                    icon = painterResource(R.drawable.play)
+                    icon = painterResource(R.drawable.settings_player)
                 ),
                 Material3SettingsItem(
                     title = { Text(stringResource(R.string.last_fm_send_likes)) },
                     description = { stringResource(R.string.last_fm_send_likes_description) },
                     trailingContent = {
-                        Switch(
+                        SettingsSwitch(
                             checked = useSendLikes,
                             onCheckedChange = onUseSendLikes,
                             enabled = isLoggedIn,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (useSendLikes) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize),
-                                )
-                            }
                         )
                     },
                     enabled = isLoggedIn,
-                    icon = painterResource(R.drawable.thumb_up_like)
+                    icon = painterResource(R.drawable.settings_heart)
                 )
             )
         )
@@ -627,21 +601,21 @@ fun LastFMSettingsScreen(
             items = listOf(
                 Material3SettingsItem(
                     title = { Text(stringResource(R.string.scrobble_min_track_duration)) },
-                    description = { Text(makeTimeString((minTrackDuration * 1000).toLong())) },
+                    value = { Text(makeTimeString((minTrackDuration * 1000).toLong())) },
                     onClick = { showMinTrackDurationDialog = true },
-                    icon = painterResource(R.drawable.timer)
+                    icon = painterResource(R.drawable.settings_timer)
                 ),
                 Material3SettingsItem(
                     title = { Text(stringResource(R.string.scrobble_delay_percent)) },
-                    description = { Text(stringResource(R.string.sensitivity_percentage, (scrobbleDelayPercent * 100).roundToInt())) },
+                    value = { Text(stringResource(R.string.sensitivity_percentage, (scrobbleDelayPercent * 100).roundToInt())) },
                     onClick = { showScrobbleDelayPercentDialog = true },
-                    icon = painterResource(R.drawable.timer)
+                    icon = painterResource(R.drawable.settings_timer)
                 ),
                 Material3SettingsItem(
                     title = { Text(stringResource(R.string.scrobble_delay_minutes)) },
-                    description = { Text(makeTimeString((scrobbleDelaySeconds * 1000).toLong())) },
+                    value = { Text(makeTimeString((scrobbleDelaySeconds * 1000).toLong())) },
                     onClick = { showScrobbleDelaySecondsDialog = true },
-                    icon = painterResource(R.drawable.timer)
+                    icon = painterResource(R.drawable.settings_timer)
                 ),
             )
         )

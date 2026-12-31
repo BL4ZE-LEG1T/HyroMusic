@@ -219,15 +219,17 @@ fun Modifier.frostedBar(glass: Boolean, colors: HyroColors, edge: Dp, shown: () 
 
 /**
  * Draws the liquid glass capsule. One pass blurs and bends whatever is already painted behind it,
- * with the lens size of the Android app's glass. The shadow, shine and rim are painted
- * once into small images and stretched, so an animated size never recomputes them.
+ * shades it as much as that is bright, and lights the rim from the top left. The shadow, and what
+ * stands in for the glass where there is none, are painted once into small images and stretched, so
+ * an animated size never recomputes them.
  *
  * Fading must go through [draw]'s alpha: inside a faded layer there is nothing behind to blur.
  */
 class GlassPainter(density: Density, private val height: Dp, private val colors: HyroColors) {
     private val heightPx = with(density) { height.toPx() }
-    private val lens = with(density) { 24.dp.toPx() }
-    private val sigma = with(density) { 12.dp.toPx() } * 0.57735f + 0.5f
+    private val lens = with(density) { 17.dp.toPx() }
+    private val bend = with(density) { 30.dp.toPx() }
+    private val sigma = with(density) { 9.dp.toPx() } * 0.57735f + 0.5f
     private val margin = with(density) { 30.dp.toPx() }
     private val hairline = with(density) { 1.dp.toPx() }
     private val builder = effect?.let { RuntimeShaderBuilder(it) }
@@ -275,6 +277,8 @@ class GlassPainter(density: Density, private val height: Dp, private val colors:
             builder.uniform("origin", bounds.left, bounds.top)
             builder.uniform("size", bounds.width, bounds.height)
             builder.uniform("lens", lens)
+            builder.uniform("depth", bend)
+            builder.uniform("hairline", hairline)
             builder.uniform("dark", if (colors.isDark) 1f else 0f)
             builder.uniform("brightness", brightness)
             layerPaint.setAlphaf(alpha)
@@ -288,13 +292,14 @@ class GlassPainter(density: Density, private val height: Dp, private val colors:
             )
             canvas.restore()
             canvas.restore()
+            stretch(canvas, shadow, bounds, alpha)
         } else {
             flatPaint.color = if (colors.isDark) 0xFF26262E.toInt() else 0xFFF4F4F7.toInt()
             flatPaint.setAlphaf(0.96f * alpha)
             canvas.drawRRect(capsule, flatPaint)
+            stretch(canvas, shadow, bounds, alpha)
+            stretch(canvas, light, bounds, alpha * (0.75f + 0.25f * brightness))
         }
-        stretch(canvas, shadow, bounds, alpha)
-        stretch(canvas, light, bounds, alpha * (0.75f + 0.25f * brightness))
     }
 
     private fun sprite(paint: (Canvas, RRect) -> Unit): Image {
@@ -331,8 +336,9 @@ class GlassPainter(density: Density, private val height: Dp, private val colors:
 
         /**
          * Follows the Android app's lens, which comes from Kyant0/backdrop (Copyright 2025 Kyant0,
-         * Apache License 2.0), reduced to a capsule and three color samples. It also holds back very
-         * bright (or, on light themes, very dark) covers so the text on top stays readable.
+         * Apache License 2.0), reduced to a capsule and three color samples. The veil over it is black
+         * (white on light themes) and grows with how bright (or dark) the covers behind the whole
+         * capsule are, so dark covers stay clear and the text on top stays readable on bright ones.
          */
         val effect: RuntimeEffect? by lazy {
             runCatching {
@@ -342,11 +348,43 @@ class GlassPainter(density: Density, private val height: Dp, private val colors:
                     uniform float2 origin;
                     uniform float2 size;
                     uniform float lens;
+                    uniform float depth;
+                    uniform float hairline;
                     uniform float dark;
                     uniform float brightness;
 
-                    $Tone
-                    half3 glass(half3 c) { return min(tone(c, 1.6, 0.3) + brightness * 0.035, 1.0); }
+                    const half3 Weights = half3(0.2126, 0.7152, 0.0722);
+
+                    // How bright it is behind the capsule as a whole.
+                    half around() {
+                        half sum = 0.0;
+                        for (int i = 0; i < 9; i++) {
+                            sum += dot(content.eval(origin + size * float2((float(i) + 0.5) / 9.0, 0.5)).rgb, Weights);
+                        }
+                        return sum / 9.0;
+                    }
+
+                    half3 glass(half3 c) {
+                        c = clamp(mix(half3(dot(c, Weights)), c, 1.7), 0.0, 1.0);
+                        half light = max(dot(c, Weights), 0.001);
+                        half level = mix(around(), light, 0.5);
+                        if (dark > 0.5) {
+                            // A bright spot in a dark cover is held back by itself.
+                            half kept = light > 0.45 ? 0.45 + (light - 0.45) * 0.35 : light;
+                            half veil = mix(0.14, 0.55, smoothstep(0.2, 0.8, level));
+                            return min(c * (kept / light) * (1.0 - veil) + 0.03 + brightness * 0.035, 1.0);
+                        }
+                        half kept = light < 0.55 ? 0.55 - (0.55 - light) * 0.35 : light;
+                        half veil = mix(0.7, 0.3, smoothstep(0.2, 0.8, level));
+                        return min(mix(min(c + (kept - light), 1.0), half3(1.0), veil) + brightness * 0.035, 1.0);
+                    }
+
+                    // Strongest where the edge faces the light at the top left or turns its back to it.
+                    half4 lit(half3 c, float2 facing, float inside) {
+                        half along = abs(facing.x + facing.y) * 0.7071;
+                        half rim = (1.0 - smoothstep(0.0, hairline * 1.6, inside)) * (0.08 + 0.5 * along * along);
+                        return half4(mix(c, half3(1.0), rim), 1.0);
+                    }
 
                     half4 main(float2 at) {
                         float2 halfSize = size * 0.5;
@@ -357,11 +395,11 @@ class GlassPainter(density: Density, private val height: Dp, private val colors:
                         float inside = max(radius - reach, 0.0);
                         if (inside >= lens) return half4(glass(content.eval(at).rgb), 1.0);
                         float edge = 1.0 - inside / lens;
-                        float2 bend = -(1.0 - sqrt(max(1.0 - edge * edge, 0.0))) * lens * spoke / reach;
+                        float2 bend = -(1.0 - sqrt(max(1.0 - edge * edge, 0.0))) * depth * spoke / reach;
                         half3 c = content.eval(at + bend).rgb;
                         c.r = content.eval(at + bend * 1.1).r;
                         c.b = content.eval(at + bend * 0.9).b;
-                        return half4(glass(c), 1.0);
+                        return lit(glass(c), spoke / reach, inside);
                     }
                     """.trimIndent(),
                 )

@@ -25,6 +25,12 @@ data class KnownPlaylist(
     val tracks: Known = Known(),
     /** Found in the account at least once. */
     val seen: Boolean = false,
+    /** The picture both sides agreed on last: a file here, and what the account sends for it. */
+    val cover: String? = null,
+    val coverUrl: String? = null,
+    val coverHash: String? = null,
+    /** When a change of the picture was sent. YouTube shows the old one for a while after that. */
+    val coverSentAt: Long? = null,
 )
 
 /** Kept in the library file, so a change made offline is still sent days later. */

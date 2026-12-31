@@ -83,9 +83,13 @@ object Announcements {
     /** Kept outside the screen, so turning the phone doesn't close it. */
     val showing: StateFlow<Announcement?> = news.showing
 
+    var shownThisStart = false
+        private set
+
     fun offer(context: Context, json: String) {
         app = context.applicationContext
         news.offer(trial(app) ?: json, LocalDate.now())
+        if (showing.value != null) shownThisStart = true
     }
 
     fun close() = news.close()

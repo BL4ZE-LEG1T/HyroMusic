@@ -1,5 +1,6 @@
 package hyro.music.desktop.ui.shell
 
+import hyro.music.desktop.ui.pickCover
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -84,6 +85,7 @@ import hyro.music.desktop.ui.LocalApp
 import hyro.music.desktop.ui.MenuEntry
 import hyro.music.desktop.ui.OpenMenu
 import hyro.music.desktop.ui.Route
+import hyro.music.desktop.ui.downloadMenu
 import hyro.music.desktop.ui.components.Art
 import hyro.music.desktop.ui.components.Glyph
 import hyro.music.desktop.ui.components.HyroIcons
@@ -114,7 +116,11 @@ fun AppState.localPlaylistMenu(playlist: LocalPlaylist): List<MenuEntry?> = list
         }
     },
     null,
+) + downloadMenu(playlist.name, playlist.tracks) + listOf(
     MenuEntry("Rename", HyroIcons.Edit) { dialog = Dialog.Rename(playlist.id, playlist.name) },
+    MenuEntry(if (playlist.cover == null) "Add a picture" else "Change picture", HyroIcons.Picture) { pickCover(playlist.id) },
+) + listOfNotNull(
+    MenuEntry("Remove picture", HyroIcons.Close) { store.setCover(playlist.id, null) }.takeIf { playlist.cover != null },
     MenuEntry("Delete", HyroIcons.Trash) { dialog = Dialog.Delete(playlist.id, playlist.name, sync.active && playlist.remoteId != null) },
 )
 
@@ -161,7 +167,7 @@ fun WindowScope.Sidebar(window: WindowState, width: Int, glass: Boolean, modifie
                         library.playlists.forEach { p ->
                             val target = Route.LocalPlaylist(p.id)
                             key(p.id) {
-                                Entry(p.name, app.nav.current.route == target, compact, { Thumb(p.tracks.firstOrNull()?.thumb) }, { app.localPlaylistMenu(p) }) { app.go(target) }
+                                Entry(p.name, app.nav.current.route == target, compact, { Thumb(app.store.coverOf(p) ?: p.tracks.firstOrNull()?.thumb) }, { app.localPlaylistMenu(p) }) { app.go(target) }
                             }
                         }
                         library.saved.filter { it.kind == Kind.PLAYLIST }.forEach { p ->

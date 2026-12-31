@@ -88,7 +88,7 @@ fun VideoSearchList(song: MediaMetadata, onPick: (FoundVideo) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
         val result = found
-        val videos = result?.getOrNull().orEmpty().filter { it.id != song.id }
+        val videos = result?.getOrNull().orEmpty().filter { it.id != song.id }.distinctBy { it.id }
         when {
             result == null -> Message { CircularProgressIndicator() }
             result.isFailure -> Message { Text(stringResource(R.string.convert_failed)) }

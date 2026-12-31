@@ -50,6 +50,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,7 +66,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -89,10 +89,11 @@ import hyro.music.bish4l.constants.SearchSource
 import hyro.music.bish4l.constants.SearchSourceKey
 import hyro.music.bish4l.db.entities.SearchHistory
 import hyro.music.bish4l.playback.queues.YouTubeQueue
-import hyro.music.bish4l.ui.component.NavigationTitle
 import hyro.music.bish4l.utils.rememberEnumPreference
 import hyro.music.bish4l.utils.rememberPreference
-import hyro.music.bish4l.viewmodels.MoodAndGenresViewModel
+import hyro.music.bish4l.ui.screens.ExploreScreen
+import hyro.music.bish4l.ui.screens.Screens
+import hyro.music.bish4l.ui.screens.library.WithIosOverscroll
 import hyro.music.bish4l.viewmodels.ExploreViewModel
 import hyro.music.bish4l.ui.screens.search.suggestions.SuggestionsTabContent
 import kotlinx.coroutines.Dispatchers
@@ -102,7 +103,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -118,9 +118,7 @@ import hyro.music.bish4l.ui.menu.YouTubeAlbumMenu
 import hyro.music.bish4l.constants.GridThumbnailHeight
 import hyro.music.bish4l.constants.GridItemsSizeKey
 import hyro.music.bish4l.constants.GridItemSize
-import hyro.music.bish4l.constants.SelectedLanguagesKey
 import hyro.music.bish4l.ui.utils.resize
-import hyro.music.bish4l.utils.dataStore
 import hyro.music.bish4l.utils.reportException
 import com.music.innertube.YouTube
 import com.music.innertube.models.AlbumItem
@@ -130,7 +128,6 @@ import com.music.innertube.models.YTItem
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.flow.map
 import java.util.concurrent.ConcurrentHashMap
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -144,7 +141,8 @@ fun SearchScreen(
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    val isPlayerExpanded = LocalIsPlayerExpanded.current
+    val playerExpanded = LocalIsPlayerExpanded.current
+    val isPlayerExpanded by remember(playerExpanded) { derivedStateOf { playerExpanded() } }
     val playerConnection = LocalPlayerConnection.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
 
@@ -469,7 +467,7 @@ fun SearchScreen(
             if (!searchActive) {
                 val tabPadding = PaddingValues(bottom = bottomPadding)
                 when (selectedTabIndex) {
-                    0 -> ExploreTabContent(navController = navController, contentPadding = tabPadding)
+                    0 -> WithIosOverscroll { ExploreScreen(navController, contentPadding = tabPadding, route = Screens.Search.route) }
                     1 -> SuggestionsTabContent(navController = navController, contentPadding = tabPadding)
                     2 -> AlbumsTabContent(navController = navController, contentPadding = tabPadding)
                 }
@@ -518,89 +516,17 @@ fun SearchScreen(
     }
 }
 
-@Composable
-fun ExploreTabContent(
-    navController: NavController,
-    viewModel: MoodAndGenresViewModel = hiltViewModel(),
-    contentPadding: PaddingValues = PaddingValues(0.dp)
-) {
-    val moodAndGenresList by viewModel.moodAndGenres.collectAsState()
-    val context = LocalContext.current
-    val selectedLanguages by remember {
-        context.dataStore.data.map { it[SelectedLanguagesKey].orEmpty() }
-    }.collectAsState(initial = emptySet())
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = contentPadding
-    ) {
-        moodAndGenresList?.forEach { section ->
-            item {
-                NavigationTitle(title = section.title)
-            }
-            
-            val rows = section.items
-                .sortedBy { item ->
-                    if (
-                        selectedLanguages.any { language ->
-                            item.title.equals(language, ignoreCase = true) ||
-                                (language.equals("English Pop", ignoreCase = true) &&
-                                    item.title.equals("Pop", ignoreCase = true))
-                        }
-                    ) {
-                        0
-                    } else {
-                        1
-                    }
-                }
-                .chunked(2)
-            items(rows) { row ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp)
-                ) {
-                    row.forEach { item ->
-                        ExploreGenreTile(
-                            item = item,
-                            onClick = {
-                                navController.navigate(
-                                    "youtube_browse/${item.endpoint.browseId}?params=${item.endpoint.params}"
-                                )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(6.dp)
-                                .height(64.dp),
-                        )
-                    }
-                    
-                    repeat(2 - row.size) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-
-        if (moodAndGenresList == null) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularWavyProgressIndicator()
-                }
-            }
-        }
-
-        item { Spacer(modifier = Modifier.height(16.dp)) }
+/** Moods and genres of the languages picked at the start come first; the rest keeps YouTube's order. */
+internal fun List<com.music.innertube.pages.MoodAndGenres.Item>.pickedFirst(languages: Set<String>) = sortedBy { item ->
+    val isPicked = languages.any { language ->
+        item.title.equals(language, ignoreCase = true) ||
+            (language.equals("English Pop", ignoreCase = true) && item.title.equals("Pop", ignoreCase = true))
     }
+    if (isPicked) 0 else 1
 }
 
 @Composable
-private fun ExploreGenreTile(
+internal fun ExploreGenreTile(
     item: com.music.innertube.pages.MoodAndGenres.Item,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -620,7 +546,7 @@ private fun ExploreGenreTile(
     Box(
         contentAlignment = Alignment.CenterStart,
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(exploreGenreColor(item.title))
             .clickable(onClick = onClick),
     ) {
@@ -628,7 +554,7 @@ private fun ExploreGenreTile(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .offset(x = 8.dp, y = 8.dp)
-                .size(44.dp)
+                .size(60.dp)
                 .rotate(22f),
         ) {
             if (thumbnail != null && !imageFailed) {

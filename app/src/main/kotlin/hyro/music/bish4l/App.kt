@@ -31,6 +31,7 @@ import hyro.music.bish4l.extensions.toInetSocketAddress
 import hyro.music.bish4l.utils.CrashHandler
 import hyro.music.bish4l.utils.AppContextHolder
 import hyro.music.bish4l.utils.dataStore
+import hyro.music.bish4l.utils.onPictureLane
 import hyro.music.bish4l.utils.reportException
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -291,6 +292,7 @@ class App : Application(), SingletonImageLoader.Factory {
         val isLowRamDevice = actManager?.isLowRamDevice == true || memInfo.totalMem < 4L * 1024 * 1024 * 1024
         val memCachePercent = if (isLowRamDevice) 0.14 else 0.22
         return ImageLoader.Builder(this).apply {
+            onPictureLane()
             crossfade(false)
             allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
 

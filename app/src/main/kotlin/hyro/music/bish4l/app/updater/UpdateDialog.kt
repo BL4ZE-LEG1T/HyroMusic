@@ -182,7 +182,7 @@ internal fun PopupCard(onClose: () -> Unit, width: Dp = 270.dp, content: @Compos
             Column(
                 Modifier
                     .width(width)
-                    .barHaze(BarHaze.NAV_BAR, Card, dark = true)
+                    .barHaze(BarHaze.POP_UP, Card, dark = true)
                     .clip(Card)
                     .clickable(remember { MutableInteractionSource() }, indication = null) {},
                 content = content,

@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.util.lerp
 import hyro.music.desktop.data.Track
+import hyro.music.desktop.data.formatTime
 import hyro.music.desktop.theme.Corner
 import hyro.music.desktop.theme.HyroTheme
 import hyro.music.desktop.theme.IconSize
@@ -79,6 +80,8 @@ import hyro.music.desktop.ui.components.Art
 import hyro.music.desktop.ui.components.GlassPainter
 import hyro.music.desktop.ui.components.HyroIcons
 import hyro.music.desktop.ui.components.IconBtn
+import hyro.music.desktop.ui.components.ThinSlider
+import hyro.music.desktop.ui.components.Wave
 import hyro.music.desktop.ui.components.contextMenu
 import hyro.music.desktop.ui.components.pressScale
 import hyro.music.desktop.ui.components.tap
@@ -87,9 +90,14 @@ import kotlinx.coroutines.delay
 private val Tall = 60.dp
 private val Short = 52.dp
 private val Floor = 18.dp
-private val MaxWidth = 620.dp
-private val ArtSize = 42.dp
+private val MaxWidth = 720.dp
+private val ArtSize = 36.dp
 private val SmallArt = 36.dp
+
+/** The cover and the text sit above the middle, to leave room for the timeline under them. */
+private val ArtTop = 7.dp
+private val TextTop = 5.dp
+private val LineMiddle = 51.dp
 
 /** Room to leave at the bottom of everything that scrolls, so the last row ends above the player. */
 val PillSpace = Tall + Floor + Space.l
@@ -140,7 +148,7 @@ fun BoxScope.PlayerPill(window: Dp, sides: Edges, glass: Boolean, onArt: (Layout
         if (!hovered) delay(250)
         lingering = hovered
     }
-    val small = pill.pinned || (pill.scrolledAway && !hovered && !lingering)
+    val small = pill.pinned || (pill.scrolledAway && !hovered && !lingering && !pill.volumeOpen)
     val spread = animateFloatAsState(if (small) 0f else 1f, motion.pill())
     val swap = animateFloatAsState(if (small) 0f else 1f, motion.swap())
     val glow = animateFloatAsState(if (hovered) 1f else 0f, motion.fast())
@@ -186,8 +194,12 @@ fun BoxScope.PlayerPill(window: Dp, sides: Edges, glass: Boolean, onArt: (Layout
                             clipPath(outline) { this@drawWithContent.drawContent() }
                         },
                     ) {
+                        val seek = rememberSeek(app, track)
+                        val line = remember { MutableInteractionSource() }
+                        val pointed by line.collectIsHoveredAsState()
                         if (bigVisible) BigControls(app, track, shape) { late(swap.value) }
-                        Song(app, track, shape, small, spread, { late(swap.value) }, onArt)
+                        Song(app, track, shape, small, spread, { late(swap.value) }, seek.takeIf { pointed || it.isDragging }, onArt)
+                        if (bigVisible) Timeline(app, seek, shape, line) { late(swap.value) }
                         if (smallVisible) SmallControls(app, shape) { late(1f - swap.value) }
                     }
                 }
@@ -201,8 +213,10 @@ private fun late(progress: Float) = ((progress - 0.4f) / 0.6f).coerceIn(0f, 1f)
 
 /** Positions inside the full-width player. [small] is the width of the compact capsule. */
 private class PillShape(val width: Dp, val small: Dp) {
+    /** In a slim player the menu button gives its place to the song. A right-click opens the same menu. */
+    val slim = width < 600.dp
     val songLeft = 222.dp
-    val songRight = 138.dp
+    val songRight = if (slim) 138.dp else 174.dp
     val smallLeft = (width - small) / 2
 
     fun Density.glassAt(spread: Float): Rect {
@@ -236,17 +250,28 @@ private fun BoxScope.BigControls(app: AppState, track: Track, shape: PillShape, 
         Modifier.align(Alignment.CenterEnd).padding(end = Space.sm).graphicsLayer { this.alpha = alpha() },
         Arrangement.spacedBy(Space.xs / 2), Alignment.CenterVertically,
     ) {
-        MoreButton(app, "More") { playerMenu(app, track) }
+        if (!shape.slim) MoreButton(app, "More") { playerMenu(app, track) }
         IconBtn(HyroIcons.Lyrics, "Lyrics", { app.togglePanel(PanelTab.LYRICS) }, active = app.panelOpen && app.panelTab == PanelTab.LYRICS)
         IconBtn(
             HyroIcons.Queue, "Queue", { app.togglePanel(PanelTab.QUEUE) },
             active = app.panelOpen && app.panelTab == PanelTab.QUEUE, shortcut = "Q",
         )
+        VolumeButton(app)
     }
     val line = Modifier.size(1.dp, 30.dp).graphicsLayer { this.alpha = alpha() * 0.5f }.background(HyroTheme.colors.track)
     Box(Modifier.align(Alignment.CenterStart).padding(start = shape.songLeft - Space.sm).then(line))
     Box(Modifier.align(Alignment.CenterEnd).padding(end = shape.songRight - Space.sm).then(line))
 }
+
+/** A hairline under the song that grows into a slider under the pointer. */
+@Composable
+private fun Timeline(app: AppState, seek: Seek, shape: PillShape, source: MutableInteractionSource, alpha: () -> Float) = ThinSlider(
+    seek::value, "Seek", seek::drag, seek::release, seek::step,
+    Modifier.offset(shape.songLeft, LineMiddle - 9.dp).width(shape.width - shape.songLeft - shape.songRight)
+        .graphicsLayer { this.alpha = alpha() }.hoverable(source),
+    enabled = seek.total > 0, line = 2.5.dp, lineLit = 3.5.dp, handle = 5.dp,
+    wave = Wave(musicRuns(app), height = 1.8.dp, length = 22.dp, knob = false, sparing = true),
+)
 
 @Composable
 private fun BoxScope.SmallControls(app: AppState, shape: PillShape, alpha: () -> Float) {
@@ -263,10 +288,14 @@ private fun BoxScope.SmallControls(app: AppState, shape: PillShape, alpha: () ->
     }
 }
 
-/** Cover, title and artist. The same cover and title glide between both sizes. */
+/**
+ * Cover, title and artist. The same cover and title glide between both sizes. With [seek], while
+ * the pointer is on the timeline, the times take the artist's place.
+ */
 @Composable
 private fun Song(
-    app: AppState, track: Track, shape: PillShape, small: Boolean, spread: State<Float>, alpha: () -> Float, onArt: (LayoutCoordinates) -> Unit,
+    app: AppState, track: Track, shape: PillShape, small: Boolean, spread: State<Float>, alpha: () -> Float, seek: Seek?,
+    onArt: (LayoutCoordinates) -> Unit,
 ) {
     val c = HyroTheme.colors
     val motion = HyroTheme.motion
@@ -275,13 +304,13 @@ private fun Song(
     val art = remember { MutableInteractionSource() }
     Art(
         track.thumb, 240,
-        Modifier.offset(shape.songLeft, (Tall - ArtSize) / 2).size(ArtSize).graphicsLayer {
+        Modifier.offset(shape.songLeft, ArtTop).size(ArtSize).graphicsLayer {
             val away = 1f - spread.value
             transformOrigin = TransformOrigin(0f, 0.5f)
             scaleX = 1f - away * (1f - SmallArt / ArtSize)
             scaleY = scaleX
             translationX = shift.toPx() * away
-            translationY = ((Tall - Short) / 2).toPx() * away
+            translationY = (Tall - Short / 2 - ArtTop - ArtSize / 2).toPx() * away
         }.onPlaced(onArt).pressScale(art, 0.95f).tap(art, Corner.small, "Open Now Playing", onClick = openFull),
         Corner.small,
         onLoaded = { app.coverColor = coverColor(it) },
@@ -289,11 +318,11 @@ private fun Song(
     val textLeft = shape.songLeft + ArtSize + 10.dp
     val text = remember { MutableInteractionSource() }
     Column(
-        Modifier.offset(textLeft, (Tall - 38.dp) / 2).width(shape.width - textLeft - shape.songRight).graphicsLayer {
+        Modifier.offset(textLeft, TextTop).width(shape.width - textLeft - shape.songRight).graphicsLayer {
             val away = 1f - spread.value
             translationX = (shift - ArtSize + SmallArt).toPx() * away
             // With the artist gone, the title moves to the middle of the smaller capsule.
-            translationY = 13.dp.toPx() * away
+            translationY = (Tall - Short / 2 - TextTop - 10.dp).toPx() * away
         }.tap(text, Corner.small, "Open ${track.title}", onClick = openFull),
     ) {
         val titleWidth = shape.small - SmallArt - if (app.pill.pinned) 144.dp else 108.dp
@@ -302,9 +331,10 @@ private fun Song(
             transitionSpec = { fadeIn(motion.base()) + slideInVertically(motion.base()) { it / 6 } togetherWith fadeOut(motion.fast()) },
         ) { Text(it.title, style = HyroTheme.type.headline, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         val error = app.player.error
+        val times = seek?.takeIf { error == null && it.total > 0 }?.let { "${formatTime(it.second * 1000)} / ${formatTime(it.total)}" }
         Text(
-            error ?: track.subtitle, Modifier.graphicsLayer { this.alpha = alpha() }, if (error != null) c.textPrimary else c.textSecondary,
-            style = HyroTheme.type.caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            error ?: times ?: track.subtitle, Modifier.graphicsLayer { this.alpha = alpha() }, if (error != null) c.textPrimary else c.textSecondary,
+            style = if (times != null) HyroTheme.type.number else HyroTheme.type.caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }
